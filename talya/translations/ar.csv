@@ -545,3 +545,5 @@ Patient linked by the website booking form.,تم ربط المريض من خلا
 This booking is already linked to a Patient. Confirm it directly.,هذا الحجز مرتبط بمريض بالفعل. أكّد الحجز مباشرةً.
 Use the booking actions to change the Patient link.,استخدم إجراءات الحجز لتغيير ربط المريض.
 Patient type is assigned by the website booking form.,يحدد نموذج الحجز الإلكتروني نوع المريض.
+Breadcrumb,مسار التنقل
+Get directions,احصل على الاتجاهات

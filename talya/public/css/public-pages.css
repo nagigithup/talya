@@ -42,6 +42,18 @@
 .public-page .service-prices th[scope=row] { font-weight: 500; }
 .public-page .service-prices td { white-space: nowrap; }
 .public-page[dir=rtl] h1 { letter-spacing: 0; }
+.public-breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  list-style: none;
+  margin: 0;
+  padding: 12px 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.public-breadcrumbs li + li { border-inline-start: 1px solid var(--line); padding-inline-start: 10px; }
+.public-breadcrumbs a { color: var(--teal); text-decoration: underline; }
 @media (max-width: 900px) {
   .public-page .profile-grid { gap: 30px; }
   .public-page .profile-photo { height: 360px; }

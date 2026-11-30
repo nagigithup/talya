@@ -4,6 +4,13 @@
   <a class="skip-link" href="#main-content">{{ labels.skip_content }}</a>
   {% include "templates/includes/talya_header.html" %}
   <main id="main-content">
+    <nav class="shell public-breadcrumbs" aria-label="{{ labels.breadcrumb_label | e }}">
+      <ol>
+        {% for step in breadcrumbs %}
+        <li>{% if loop.last %}<span aria-current="page">{{ step.name | e }}</span>{% else %}<a href="{{ step.path | e }}">{{ step.name | e }}</a>{% endif %}</li>
+        {% endfor %}
+      </ol>
+    </nav>
     {% if page_kind in ['mehira', 'farouq'] %}
     <section class="profile-hero section">
       <div class="shell profile-grid">
@@ -56,7 +63,11 @@
         <p><a href="tel:{{ phone }}"><bdi dir="ltr">{{ phone_display }}</bdi></a></p>
         <p><a href="tel:{{ additional_phone }}"><bdi dir="ltr">{{ additional_phone_display }}</bdi></a></p>
         <p><a href="mailto:talyamedicalrak@gmail.com"><bdi dir="ltr">talyamedicalrak@gmail.com</bdi></a></p>
-        <div class="hero-actions"><a class="button button-primary" href="{{ maps_url }}" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#icon-pin"/></svg>{{ labels.open_maps }}</a><a class="button button-whatsapp" href="{{ whatsapp_url }}" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#icon-whatsapp"/></svg>{{ labels.whatsapp }}</a></div>
+        <div class="hero-actions">
+          <a class="button button-primary" href="{{ directions_url | e }}" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#icon-pin"/></svg>{{ labels.get_directions }}</a>
+          <a class="button button-light" href="{{ maps_url | e }}" target="_blank" rel="noopener">{{ labels.open_maps }}</a>
+          <a class="button button-whatsapp" href="{{ whatsapp_url | e }}" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#icon-whatsapp"/></svg>{{ labels.whatsapp }}</a>
+        </div>
         <h2>{{ labels.hours_heading }}</h2><p>{{ labels.hours_body }}</p><p><bdi dir="ltr">16:00–00:00</bdi> · {{ labels.dubai_timezone }}</p>
       </article>
       <article class="content-card"><h2>{{ labels.doctor_profiles }}</h2><p><a class="text-link" href="{{ profiles.mehira.path }}">{{ profiles.mehira.name | e }}</a> · {{ profiles.mehira.specialty | e }}</p><p><a class="text-link" href="{{ profiles.farouq.path }}">{{ profiles.farouq.name | e }}</a> · {{ profiles.farouq.specialty | e }}</p><a class="button button-primary" href="{{ home_path }}#appointment">{{ labels.patient_request }}</a></article>

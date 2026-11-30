@@ -184,10 +184,14 @@ class TestPublicSEO(unittest.TestCase):
 		for path in ("/en/doctors/dr-mehira-fadl", "/ar/doctors/dr-farouq-ejami"):
 			context = self.context(path)
 			data = json.loads(json.dumps(context.seo["json_ld"]))
-			clinic, webpage, person = data["@graph"]
+			clinic, webpage, website, breadcrumbs, person = data["@graph"]
 			self.assertEqual(clinic["@type"], "MedicalClinic")
 			self.assertEqual(clinic["telephone"], PHONE)
 			self.assertEqual(clinic["hasMap"], MAPS_URL)
+			self.assertEqual(clinic["sameAs"], [MAPS_URL])
+			self.assertEqual(website["publisher"], {"@id": clinic["@id"]})
+			self.assertEqual(webpage["isPartOf"], {"@id": website["@id"]})
+			self.assertEqual(webpage["breadcrumb"], {"@id": breadcrumbs["@id"]})
 			self.assertEqual(person["@type"], "Person")
 			self.assertEqual(person["name"], context.doctor["name"])
 			self.assertEqual(person["description"], context.doctor["bio"])
@@ -204,7 +208,7 @@ class TestPublicSEO(unittest.TestCase):
 			"hasCredential",
 		):
 			self.assertNotIn('"' + key, data)
-		clinic, _page, person = context.seo["json_ld"]["@graph"]
+		clinic, *_, person = context.seo["json_ld"]["@graph"]
 		self.assertEqual(person["nationality"], {"@type": "Country", "name": "Sudan"})
 		self.assertEqual(person["knowsLanguage"], ["ar"])
 		self.assertNotIn("10 years", person["description"])

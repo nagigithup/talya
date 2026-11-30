@@ -105,7 +105,8 @@ async function localRequests(context) {
         } else if (suffix === '/services/general-medicine') {
           assert.ok(await page.locator(`a[href="/${language}?doctor=mehira#appointment"]`).count());
         } else {
-          assert.ok(await page.locator('a[href^="https://maps.app.goo.gl/"]').count());
+          assert.ok(await page.locator('a[href^="https://www.google.com/maps/place/"]').count());
+          assert.ok(await page.locator('a[href^="https://www.google.com/maps/dir/"]').count());
         }
         if (directory && [390, 1440].includes(width)) {
           await page.screenshot({path: path.join(directory, `after-${engineName}-${language}-${suffix ? suffix.split('/').pop() : 'home'}-${width}.png`), fullPage: true});

@@ -10,7 +10,7 @@ import re
 from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 import frappe
 
@@ -18,6 +18,8 @@ from talya.website_content import (
 	ADDITIONAL_PHONE,
 	ADDITIONAL_PHONE_DISPLAY,
 	APPROVED_ORIGIN,
+	CLINIC_LATITUDE,
+	CLINIC_LONGITUDE,
 	CLINIC_OPENING_HOURS,
 	DENTAL_SERVICES,
 	DOCTORS,
@@ -224,17 +226,34 @@ def asset_versions():
 	}
 
 
-def structured_data(page, language, origin, labels, profiles, title, description):
+def public_breadcrumbs(page, language, labels, profiles):
+	if page == "home":
+		return []
+	trail = [{"name": labels["home"], "path": page_path("home", language)}]
+	service_names = {"general_medicine": labels["family"], "dental": labels["dental"]}
+	if page in profiles:
+		service = profiles[page]["service"]
+		trail.append({"name": service_names[service], "path": page_path(service, language)})
+		name = profiles[page]["name"]
+	else:
+		name = service_names.get(page, labels["contact"])
+	return [*trail, {"name": name, "path": page_path(page, language)}]
+
+
+def structured_data(page, language, origin, labels, profiles, title, description, breadcrumbs):
 	if not origin:
 		return None
 	canonical = origin + page_path(page, language)
+	brand_logo = origin + "/assets/talya/images/talya-center-logo.jpeg"
+	website_id = origin + "/#website"
 	clinic = {
 		"@type": "MedicalClinic",
 		"@id": origin + "/#clinic",
 		"name": labels["clinic_name"],
 		"alternateName": [LABELS["clinic_name"], translate(LABELS["clinic_name"], "ar")],
 		"url": origin + page_path("home", language),
-		"image": origin + "/assets/talya/images/talya-center-logo.jpeg",
+		"image": brand_logo,
+		"logo": brand_logo,
 		"telephone": PHONE,
 		"address": {
 			"@type": "PostalAddress",
@@ -244,6 +263,8 @@ def structured_data(page, language, origin, labels, profiles, title, description
 			"addressCountry": "AE",
 		},
 		"hasMap": MAPS_URL,
+		"sameAs": [MAPS_URL],
+		"geo": {"@type": "GeoCoordinates", "latitude": CLINIC_LATITUDE, "longitude": CLINIC_LONGITUDE},
 		"medicalSpecialty": ["https://schema.org/PrimaryCare", "https://schema.org/Dentistry"],
 	}
 	if CLINIC_OPENING_HOURS:
@@ -256,8 +277,36 @@ def structured_data(page, language, origin, labels, profiles, title, description
 		"description": description,
 		"inLanguage": language + "-AE",
 		"about": {"@id": clinic["@id"]},
+		"isPartOf": {"@id": website_id},
 	}
-	graph = [clinic, webpage]
+	website = {
+		"@type": "WebSite",
+		"@id": website_id,
+		"url": origin + "/",
+		"name": LABELS["clinic_name"],
+		"alternateName": translate(LABELS["clinic_name"], "ar"),
+		"inLanguage": ["en-AE", "ar-AE"],
+		"publisher": {"@id": clinic["@id"]},
+	}
+	graph = [clinic, webpage, website]
+	if breadcrumbs:
+		breadcrumb_id = canonical + "#breadcrumb"
+		webpage["breadcrumb"] = {"@id": breadcrumb_id}
+		graph.append(
+			{
+				"@type": "BreadcrumbList",
+				"@id": breadcrumb_id,
+				"itemListElement": [
+					{
+						"@type": "ListItem",
+						"position": position,
+						"name": step["name"],
+						"item": origin + step["path"],
+					}
+					for position, step in enumerate(breadcrumbs, start=1)
+				],
+			}
+		)
 	if page in DOCTORS:
 		doctor = profiles[page]
 		person = {
@@ -339,6 +388,7 @@ def get_public_context(context, *, home=False):
 		description = description.format(profiles[page]["name"])
 	origin = canonical_origin()
 	canonical = origin + path if origin else None
+	breadcrumbs = public_breadcrumbs(page, language, labels, profiles)
 	image = profiles[page]["image_url"] if page in DOCTORS else "/assets/talya/images/talya-center-logo.jpeg"
 	context.update(
 		{
@@ -363,6 +413,9 @@ def get_public_context(context, *, home=False):
 			"asset_versions": asset_versions(),
 			"csrf_token": frappe.sessions.get_csrf_token() if home else None,
 			"maps_url": MAPS_URL,
+			"directions_url": "https://www.google.com/maps/dir/?"
+			+ urlencode({"api": 1, "destination": f"{CLINIC_LATITUDE},{CLINIC_LONGITUDE}"}),
+			"breadcrumbs": breadcrumbs,
 			"phone": PHONE,
 			"phone_display": PHONE_DISPLAY,
 			"additional_phone": ADDITIONAL_PHONE,
@@ -380,7 +433,9 @@ def get_public_context(context, *, home=False):
 				if origin
 				else {},
 				"image": origin + image if origin else None,
-				"json_ld": structured_data(page, language, origin, labels, profiles, title, description),
+				"json_ld": structured_data(
+					page, language, origin, labels, profiles, title, description, breadcrumbs
+				),
 			},
 		}
 	)

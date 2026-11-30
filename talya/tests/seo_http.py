@@ -57,6 +57,29 @@ def run():
 			assert data["@context"] == "https://schema.org", path
 			assert data["@graph"][0]["@type"] == "MedicalClinic", path
 			assert data["@graph"][0]["telephone"] == "+971522207872", path
+			clinic = data["@graph"][0]
+			assert clinic["hasMap"] in clinic["sameAs"], path
+			assert clinic["geo"] == {
+				"@type": "GeoCoordinates",
+				"latitude": 25.8004316,
+				"longitude": 55.9601668,
+			}, path
+			if page != "home":
+				breadcrumbs = next(node for node in data["@graph"] if node["@type"] == "BreadcrumbList")
+				steps = breadcrumbs["itemListElement"]
+				nav = soup.select_one(".public-breadcrumbs")
+				assert [li.get_text(strip=True) for li in nav.select("li")] == [
+					step["name"] for step in steps
+				], path
+				assert [a["href"] for a in nav.select("a")] == [
+					urlsplit(step["item"]).path for step in steps[:-1]
+				], path
+				assert all(urlsplit(step["item"]).path in PUBLIC_ROUTES for step in steps), path
+				assert steps[-1]["item"] == canonical, path
+			if page == "contact":
+				assert soup.find("a", href=clinic["hasMap"]), path
+				directions = soup.select_one('a[href^="https://www.google.com/maps/dir/"]')
+				assert directions and "destination=25.8004316%2C55.9601668" in directions["href"], path
 			assert "aggregateRating" not in json.dumps(data), path
 			hours = data["@graph"][0]["openingHoursSpecification"][0]
 			assert (hours["opens"], hours["closes"]) == ("16:00", "00:00"), path

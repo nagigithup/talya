@@ -171,6 +171,8 @@ LABELS = {
 	"appointment_step_three": "Wait for reception to contact you and confirm the appointment.",
 	"contact_reception": "Contact reception",
 	"clinic_name": "Talya Medical Center",
+	"breadcrumb_label": "Breadcrumb",
+	"get_directions": "Get directions",
 	"location_short": "Al Nakheel, Ras Al Khaimah",
 	"clinic_address": "Al Nakheel, near Action Hotel",
 	"city": "Ras Al Khaimah",
@@ -315,7 +317,14 @@ DENTAL_SERVICES = [
 	{"label": "braces", "price": None},
 	{"label": "gum_care", "price": None},
 ]
-MAPS_URL = "https://maps.app.goo.gl/wjydTejcBzmawQNWA"
+# Public pin and place identifier from the clinic's Google Maps share link.
+CLINIC_LATITUDE = 25.8004316
+CLINIC_LONGITUDE = 55.9601668
+MAPS_URL = (
+	"https://www.google.com/maps/place/Talya+medical+center+medicine+and+dentistry/"
+	"@25.8004364,55.9575919,17z/data=!3m1!4b1!4m6!3m5!1s0x3ef671dc7bdc693f:0x4b6e37d09a87475b"
+	f"!8m2!3d{CLINIC_LATITUDE}!4d{CLINIC_LONGITUDE}!16s%2Fg%2F11yd2vwcmy"
+)
 PHONE = "+971522207872"
 PHONE_DISPLAY = "+971 52 220 7872"
 ADDITIONAL_PHONE = "+971504087963"
