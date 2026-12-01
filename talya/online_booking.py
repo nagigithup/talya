@@ -1,12 +1,11 @@
 """Reception identity verification and atomic website request confirmation."""
 
-import datetime
 import unicodedata
 from contextlib import contextmanager
 
 import frappe
 from frappe import _
-from frappe.utils import cint, get_datetime, get_time, getdate
+from frappe.utils import cint, get_datetime, getdate
 
 from talya import inquiries
 from talya.permissions import PATIENT_CLINICAL_FIELDS
@@ -286,6 +285,10 @@ def _atomic():
 	realtime_count = len(getattr(frappe.local, "_realtime_log", []) or [])
 	try:
 		yield
+	except frappe.QueryDeadlockError:
+		# MariaDB has already discarded the transaction and its savepoints.
+		frappe.db.rollback()
+		raise
 	except Exception:
 		frappe.db.rollback(save_point=point)
 		for key, count in callbacks.items():
@@ -342,6 +345,8 @@ def link_patient(name, patient, identity_verified=False, expected_modified=None)
 		booking = _booking(name, write=True, lock=True, expected_modified=expected_modified)
 		if booking.booking_status != "Pending":
 			frappe.throw(_("Only pending bookings can be confirmed."))
+		if booking.linked_patient_appointment:
+			frappe.throw(_("Use the linked Patient Appointment to manage this request."))
 		_assert_silent_configuration()
 		_verify(booking, patient, identity_verified)
 		return patient
@@ -390,14 +395,17 @@ def confirm(
 	identity_verified=False,
 	reviewed_matches=False,
 	expected_modified=None,
+	visit=None,
 ):
+	from talya import appointment_booking, booking_migration
+
 	with _atomic():
 		booking = _booking(name, write=True, lock=True, expected_modified=expected_modified)
 		if booking.linked_patient_appointment:
-			appointment = frappe.get_doc(
-				"Patient Appointment", booking.linked_patient_appointment, for_update=True
-			)
+			appointment = frappe.get_doc("Patient Appointment", booking.linked_patient_appointment)
 			appointment.check_permission("read")
+			if appointment_booking.is_pending(appointment) and (not patient or patient == appointment.patient) and not patient_data:
+				return appointment_booking.confirm(appointment.name)
 			if (
 				booking.booking_status == "Confirmed"
 				and appointment.patient == booking.linked_patient
@@ -409,7 +417,9 @@ def confirm(
 			frappe.throw(_("Only pending bookings can be confirmed."))
 		if (patient or patient_data) and _is_publicly_linked(booking, lock=True):
 			frappe.throw(_("This booking is already linked to a Patient. Confirm it directly."))
-		_assert_silent_configuration(creating=bool(patient_data))
+		appointment_booking.assert_booking_automation()
+		if patient_data:
+			_assert_silent_configuration(creating=True)
 		if patient_data:
 			if patient or booking.linked_patient:
 				frappe.throw(
@@ -420,22 +430,9 @@ def confirm(
 			_verify(booking, patient, identity_verified)
 		elif not (_is_publicly_linked(booking, lock=True) or _is_verified(booking, lock=True)):
 			frappe.throw(_("Find and verify the correct Patient before confirming this booking."))
-		from talya.booking import create_patient_appointment
-
-		appointment = create_patient_appointment(booking)
-		booking.db_set(
-			{
-				"linked_patient_appointment": appointment.name,
-				"booking_status": "Confirmed",
-				"appointment_type": appointment.appointment_type,
-				"service_unit": appointment.service_unit,
-				"appointment_end_time": (
-					datetime.datetime.combine(
-						getdate(appointment.appointment_date), get_time(appointment.appointment_time)
-					)
-					+ datetime.timedelta(minutes=appointment.duration)
-				).time(),
-			}
-		)
-		inquiries.sync_booking(booking)
-		return appointment.name
+		if visit:
+			booking.update(visit)
+		appointment = booking_migration.prepare_legacy(booking, lock=True)
+		appointment_booking.insert_pending(appointment)
+		booking_migration.attach_pending(booking, appointment)
+		return appointment_booking.confirm(appointment.name)

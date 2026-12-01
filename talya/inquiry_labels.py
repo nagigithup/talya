@@ -1,6 +1,9 @@
 """Reception UI translation keys, also shipped in translations/ar.csv."""
 
 LABELS = [
+	"Pending online booking",
+	"Rejected",
+	"Cancelled",
 	"Service Unit",
 	"Select service unit",
 	"End Time",

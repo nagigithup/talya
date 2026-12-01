@@ -3,18 +3,12 @@ import datetime
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import cint, get_time, getdate, now_datetime
+from frappe.utils import cint, get_time, getdate
 
 
 class TalyaOnlineBooking(Document):
 	def before_insert(self):
-		self.booking_status = "Pending"
-		self.source = "Website"
-		self.consent_timestamp = self.consent_timestamp or now_datetime()
-
-	def after_insert(self):
-		if not self.booking_reference:
-			self.db_set("booking_reference", self.name, update_modified=False)
+		frappe.throw(_("Create new online bookings in Patient Appointment."))
 
 	def validate(self):
 		if getdate(self.preferred_date) < getdate():
@@ -24,17 +18,19 @@ class TalyaOnlineBooking(Document):
 		if self.is_new() and self.booking_status != "Pending":
 			frappe.throw(_("New website bookings must be pending."))
 		old = self.get_doc_before_save()
+		if old and old.linked_patient_appointment and any(
+			self.get(field) != old.get(field)
+			for field in (
+				"patient_name", "mobile_number", "email", "healthcare_practitioner",
+				"medical_department", "appointment_type", "service_unit", "preferred_date", "preferred_time",
+			)
+		):
+			frappe.throw(_("Use the linked Patient Appointment to manage this request."))
 		if old and any(
 			self.get(field) != old.get(field)
 			for field in ("patient_type", "public_request_key", "linked_patient")
 		):
 			frappe.throw(_("Use the booking actions to change the Patient link."))
-		if (
-			not old
-			and not self.flags.from_public_booking
-			and (self.get("patient_type") or self.get("public_request_key"))
-		):
-			frappe.throw(_("Patient type is assigned by the website booking form."))
 		if old and (self.patient_name != old.patient_name or self.mobile_number != old.mobile_number):
 			from talya.recipients import normalize_phone
 
@@ -102,6 +98,11 @@ class TalyaOnlineBooking(Document):
 			frappe.db.get_value("Talya Patient Inquiry", inquiry, "name", for_update=True)
 		frappe.db.get_value(self.doctype, self.name, "name", for_update=True)
 		self.reload()
+		self.check_permission("write")
+		if self.linked_patient_appointment and self.booking_status == "Pending":
+			from talya.appointment_booking import reject
+
+			return reject(self.linked_patient_appointment, reason or self.rejection_reason)
 		if self.booking_status != "Pending":
 			frappe.throw(_("Only pending bookings can be rejected."))
 		if not (reason or self.rejection_reason):

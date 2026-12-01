@@ -131,7 +131,7 @@
       $('#detail-content').innerHTML = `<nav class="detail-tabs" aria-label="${esc(t('Inquiry navigation'))}"><button class="secondary" data-panel=".inquiry-fields">${esc(t('Inquiry details'))}</button><button class="secondary" data-panel=".conversation">${esc(t('WhatsApp'))}</button></nav><div class="detail-grid"><section class="inquiry-fields">
         ${doc.source === 'WhatsApp' && !doc.linked_patient ? `<p class="notice">${esc(t('This incoming inquiry is unlinked. Verify the Patient before booking or sharing appointment details.'))}</p>`:''}
         ${doc.linked_patient && !doc.patient_verified_at ? `<button id="verify-linked-patient" class="secondary" type="button">${esc(t('Verify Patient'))}</button>`:''}
-        ${doc.linked_patient_appointment ? `<div class="linked-appointment">${esc(t('Appointment booked'))} <a href="/desk/patient-appointment/${encodeURIComponent(doc.linked_patient_appointment)}" target="_blank" rel="noopener">${esc(doc.linked_patient_appointment)} ↗</a></div>` : `<button id="book-detail" style="width:100%;margin-block-end:20px">${esc(t('Book Appointment'))}</button>`}
+        ${doc.linked_patient_appointment ? `<div class="linked-appointment">${esc(t(doc.booking_confirmation_state === 'Pending' ? 'Pending online booking' : doc.booking_confirmation_state === 'Rejected' ? 'Rejected' : doc.booking_confirmation_state === 'Cancelled' ? 'Cancelled' : 'Appointment booked'))} <a href="/desk/patient-appointment/${encodeURIComponent(doc.linked_patient_appointment)}" target="_blank" rel="noopener">${esc(doc.linked_patient_appointment)} ↗</a></div>` : `<button id="book-detail" style="width:100%;margin-block-end:20px">${esc(t('Book Appointment'))}</button>`}
         ${inquiryForm(doc,doctors)}</section><section class="conversation" aria-label="${esc(t('WhatsApp conversation'))}">
         <div class="conversation-heading"><h2>${esc(t('WhatsApp conversation'))}</h2><button class="quiet" id="refresh-messages">${esc(t('Refresh'))}</button></div>
         <div id="messages" class="messages" aria-live="polite"></div>
@@ -195,6 +195,10 @@
   }
 
   async function openBooking(doc) {
+    if (doc.linked_patient_appointment) {
+      location.href = '/desk/patient-appointment/' + encodeURIComponent(doc.linked_patient_appointment);
+      return;
+    }
     if (doc.website_booking) {
       location.href = '/desk/talya-online-booking/' + encodeURIComponent(doc.website_booking);
       return;

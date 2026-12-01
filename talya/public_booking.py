@@ -9,7 +9,8 @@ import frappe
 from frappe import _
 from frappe.utils import get_time, getdate, now_datetime, validate_email_address
 
-from talya.booking import get_available_slots, validate_public_practitioner
+from talya import appointment_booking, inquiries
+from talya.booking import validate_public_practitioner
 from talya.online_booking import BOOKING, _atomic, _contact_matches, _name
 from talya.recipients import normalize_phone
 
@@ -156,6 +157,22 @@ def _has_other_booking(patient, practitioner):
 	if not patient:
 		return False
 	now = now_datetime()
+	appointment = frappe.qb.DocType(appointment_booking.APPOINTMENT)
+	if (
+		frappe.qb.from_(appointment)
+		.select(appointment.name)
+		.where(
+			(appointment.patient == patient)
+			& (appointment.practitioner != practitioner)
+			& (appointment[appointment_booking.SOURCE] == "Online")
+			& appointment[appointment_booking.STATE].isin(ACTIVE)
+			& (appointment.docstatus != 2)
+			& (appointment.appointment_datetime > now)
+		)
+		.limit(1)
+		.run()
+	):
+		return True
 	booking = frappe.qb.DocType(BOOKING)
 	return bool(
 		frappe.qb.from_(booking)
@@ -164,6 +181,7 @@ def _has_other_booking(patient, practitioner):
 			(booking.linked_patient == patient)
 			& (booking.healthcare_practitioner != practitioner)
 			& booking.booking_status.isin(ACTIVE)
+			& (booking.linked_patient_appointment.isnull() | (booking.linked_patient_appointment == ""))
 			& (
 				(booking.preferred_date > now.date())
 				| ((booking.preferred_date == now.date()) & (booking.preferred_time > now.time()))
@@ -182,22 +200,7 @@ def other_booking_notice(flow_id, booking_reference, practitioner):
 
 def requestable_slots(practitioner, date):
 	validate_public_practitioner(practitioner)
-	date = getdate(date)
-	reserved = {
-		get_time(row).strftime("%H:%M")
-		for row in frappe.db.get_values(
-			BOOKING,
-			{
-				"healthcare_practitioner": practitioner,
-				"preferred_date": date,
-				"booking_status": ["in", ACTIVE],
-			},
-			"preferred_time",
-			pluck=True,
-		)
-		if row is not None
-	}
-	return [slot for slot in get_available_slots(practitioner, date) if slot not in reserved]
+	return appointment_booking.public_slots(practitioner, date)
 
 
 def _clean(value, limit):
@@ -239,14 +242,7 @@ def _create_patient(values):
 	if (
 		frappe.db.get_single_value("Healthcare Settings", "send_registration_msg")
 		or frappe.db.get_single_value("Healthcare Settings", "collect_registration_fee")
-		or frappe.db.exists(
-			"Notification",
-			{
-				"enabled": 1,
-				"document_type": ["in", ["Patient", "Customer", "Contact"]],
-				"channel": ["!=", "System Notification"],
-			},
-		)
+		or appointment_booking._unreviewed_automations(["Patient", "Customer", "Contact"])
 	):
 		frappe.throw(_("Contact reception to register as a new patient."))
 	return _insert("Patient", values)
@@ -263,6 +259,8 @@ def _insert(doctype, values):
 		doc.insert(ignore_permissions=True)
 		del messages[message_count:]
 		return doc
+	except frappe.QueryDeadlockError:
+		raise
 	except Exception:
 		del messages[message_count:]
 		frappe.logger("talya").warning("Public booking insert failed for %s", doctype)
@@ -270,11 +268,11 @@ def _insert(doctype, values):
 	frappe.throw(_("We could not save this request. Try again or contact reception."))
 
 
-def _result(booking, practitioner):
+def _result(reference, patient, practitioner):
 	return {
-		"booking_reference": booking.name,
+		"booking_reference": reference,
 		"status": "Pending",
-		"has_other_booking": _has_other_booking(booking.linked_patient, practitioner),
+		"has_other_booking": _has_other_booking(patient, practitioner),
 	}
 
 
@@ -292,6 +290,16 @@ def submit(payload):
 	with _atomic():
 		frappe.db.get_value("DocType", BOOKING, "name", for_update=True)
 		existing = frappe.db.get_value(
+			appointment_booking.APPOINTMENT,
+			{appointment_booking.KEY: request_key},
+			[appointment_booking.REFERENCE, "patient", "practitioner"],
+			as_dict=True,
+			for_update=True,
+		)
+		if existing:
+			return _result(existing[appointment_booking.REFERENCE], existing.patient, existing.practitioner)
+		# Previously issued web retries continue to resolve during cutover.
+		existing = frappe.db.get_value(
 			BOOKING,
 			{"public_request_key": request_key},
 			["name", "linked_patient", "healthcare_practitioner"],
@@ -299,7 +307,7 @@ def submit(payload):
 			for_update=True,
 		)
 		if existing:
-			return _result(existing, existing.healthcare_practitioner)
+			return _result(existing.name, existing.linked_patient, existing.healthcare_practitioner)
 		return _submit_new_request(payload, flow, request_key)
 
 
@@ -317,7 +325,8 @@ def _submit_new_request(payload, flow, request_key):
 		frappe.throw(_("The selected slot is no longer available."))
 	practitioner = _clean(payload.get("healthcare_practitioner"), 140)
 	department = _clean(payload.get("medical_department"), 140)
-	visit = validate_public_practitioner(practitioner, department)
+	validate_public_practitioner(practitioner, department)
+	appointment_booking.assert_booking_automation()
 	mode = payload.get("patient_mode")
 	if mode == "existing":
 		match = _match_reference(flow, payload.get("booking_reference"))
@@ -339,40 +348,34 @@ def _submit_new_request(payload, flow, request_key):
 	mobile = _primary_phone(patient)
 	if not mobile:
 		frappe.throw(_("Contact reception to complete this booking."))
-	validate_public_practitioner(practitioner, department, lock=True)
-	if time not in get_available_slots(practitioner, date, lock=True):
+	if time not in requestable_slots(practitioner, date):
 		frappe.throw(_("The selected slot is no longer available."))
-	# Retain Talya's reservation of a doctor's requested slot for all patients.
-	# The patient is intentionally not a cross-doctor or cross-slot restriction.
-	if frappe.db.get_value(
-		BOOKING,
-		{
-			"healthcare_practitioner": practitioner,
-			"preferred_date": date,
-			"preferred_time": time,
-			"booking_status": ["in", ACTIVE],
-		},
-		"name",
-		for_update=True,
-		wait=False,
-	):
-		frappe.throw(_("This time has just been requested. Please choose another time."))
-	doc = _insert(
-		BOOKING,
-		{
-			"linked_patient": patient.name,
-			"patient_type": patient_type,
-			"public_request_key": request_key,
-			"patient_name": patient.patient_name,
-			"mobile_number": mobile,
-			"email": patient.email,
-			"medical_department": visit.department,
-			"healthcare_practitioner": practitioner,
-			"preferred_date": date,
-			"preferred_time": time,
-			"patient_notes": _clean(payload.get("patient_notes"), 1000),
-			"language": frappe.local.lang,
-			"consent_accepted": 1,
-		},
-	)
-	return _result(doc, practitioner)
+	metadata = {
+		appointment_booking.REFERENCE: appointment_booking.new_reference(),
+		appointment_booking.PATIENT_TYPE: patient_type,
+		appointment_booking.KEY: request_key,
+		appointment_booking.LANGUAGE: frappe.local.lang,
+		appointment_booking.CONSENT: 1,
+		appointment_booking.CONSENT_AT: now_datetime(),
+	}
+	messages = frappe.local.message_log
+	count = len(messages)
+	try:
+		doc = appointment_booking.prepare_pending(
+			patient=patient.name, practitioner=practitioner, date=date, time=time,
+			department=department, notes=_clean(payload.get("patient_notes"), 1000),
+			public=True, lock=True, **metadata,
+		)
+		appointment_booking.insert_pending(doc, public=True)
+		inquiries.create_online_inquiry(doc, patient.patient_name, mobile)
+		del messages[count:]
+	except frappe.QueryDeadlockError:
+		raise
+	except Exception:
+		del messages[count:]
+		frappe.logger("talya").warning("Public appointment request could not be saved.")
+		doc = None
+	# Raise outside the handler to keep private validation details off the API.
+	if not doc:
+		frappe.throw(_("We could not save this request. Try again or contact reception."))
+	return _result(doc.get(appointment_booking.REFERENCE), patient.name, practitioner)

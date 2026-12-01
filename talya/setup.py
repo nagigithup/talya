@@ -1,6 +1,7 @@
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
+from talya.appointment_booking import install_fields as ensure_appointment_fields
 from talya.branding import sync_website_branding
 
 ROLE = "Talya Receptionist"
@@ -85,6 +86,7 @@ def after_install():
 	ensure_role()
 	ensure_practitioner_fields()
 	ensure_reception_permissions()
+	ensure_appointment_fields()
 
 
 def after_migrate():
@@ -92,6 +94,7 @@ def after_migrate():
 	ensure_role()
 	ensure_practitioner_fields()
 	ensure_reception_permissions()
+	ensure_appointment_fields()
 	backfill_booking_inquiries()
 	if "whatsapp" in frappe.get_installed_apps():
 		frappe.db.add_unique("WA Message", ["message_id"])

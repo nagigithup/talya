@@ -92,6 +92,25 @@ def sync_booking(doc, method=None, backfill_only=False):
 	return row.name
 
 
+def create_online_inquiry(appointment, patient_name, mobile):
+	row = frappe.get_doc({
+		"doctype": INQUIRY,
+		"source": "Website",
+		"patient_name": patient_name,
+		"mobile_number": mobile,
+		"healthcare_practitioner": appointment.practitioner,
+		"requested_service": appointment.department,
+		"preferred_date": appointment.appointment_date,
+		"preferred_time": appointment.appointment_time,
+		"notes": appointment.notes,
+		"linked_patient": appointment.patient,
+		"linked_patient_appointment": appointment.name,
+	})
+	row.flags.from_booking = True
+	row.insert(ignore_permissions=True)
+	return row.name
+
+
 @frappe.whitelist(methods=["GET"])
 def list_inquiries(status=None, source=None, search=None, start=0):
 	require_reception()
@@ -131,9 +150,13 @@ def list_inquiries(status=None, source=None, search=None, start=0):
 @frappe.whitelist(methods=["GET"])
 def detail(name):
 	doc = permitted(name)
+	from talya.appointment_booking import APPOINTMENT, STATE
 	from talya.communication import conversation, integration_status
 
-	return {"inquiry": doc.as_dict(), "conversation": conversation(doc), "integration": integration_status()}
+	data = doc.as_dict()
+	if doc.linked_patient_appointment and frappe.has_permission(APPOINTMENT, "read", doc.linked_patient_appointment):
+		data["booking_confirmation_state"] = frappe.db.get_value(APPOINTMENT, doc.linked_patient_appointment, STATE)
+	return {"inquiry": data, "conversation": conversation(doc), "integration": integration_status()}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -430,6 +453,16 @@ def confirm(
 	from talya import online_booking
 
 	current = permitted(name)
+	if current.linked_patient_appointment:
+		from talya import appointment_booking
+
+		appointment = frappe.get_doc("Patient Appointment", current.linked_patient_appointment)
+		appointment.check_permission("read")
+		if patient and patient != appointment.patient:
+			frappe.throw(_("The linked appointment belongs to a different Patient. Verify the inquiry first."))
+		if appointment_booking.is_online(appointment):
+			current.check_permission("write")
+			return appointment_booking.confirm(appointment.name, expected_modified=expected_booking_modified)
 	if current.website_booking:
 		# Website requests use exactly the same confirmation path as Desk.
 		return online_booking.confirm(
@@ -487,6 +520,24 @@ def book(
 	# website requests through the Desk confirmation implementation.
 	from talya import online_booking
 
+	current = permitted(name)
+	if current.linked_patient_appointment or current.website_booking:
+		if current.website_booking and not current.linked_patient_appointment:
+			current.check_permission("write")
+			return online_booking.confirm(
+				current.website_booking, patient=patient, identity_verified=identity_verified,
+				visit={
+					"healthcare_practitioner": practitioner,
+					"medical_department": frappe.db.get_value("Healthcare Practitioner", practitioner, "department"),
+					"preferred_date": date, "preferred_time": time, "appointment_type": appointment_type,
+					"service_unit": service_unit, "patient_notes": (notes or "")[:1000],
+				},
+			)
+		return confirm(
+			name, patient=patient, practitioner=practitioner, date=date, time=time,
+			appointment_type=appointment_type, service_unit=service_unit, notes=notes,
+			identity_verified=identity_verified,
+		)
 	with online_booking._atomic():
 		doc = permitted(name, write=True, lock=True)
 		if doc.linked_patient_appointment:
@@ -498,47 +549,55 @@ def book(
 		require_identity_confirmation(identity_verified)
 		if doc.status == "Closed":
 			frappe.throw(_("Reopen the inquiry before booking."))
-		booking = None
-		if doc.website_booking:
-			frappe.db.get_value("Talya Online Booking", doc.website_booking, "name", for_update=True)
-			booking = frappe.get_doc("Talya Online Booking", doc.website_booking)
-			booking.check_permission("write")
-			if booking.booking_status != "Pending":
-				frappe.throw(_("Only pending bookings can be confirmed."))
 		verify_patient(doc.name, patient, identity_verified=True)
 		doc = frappe.get_doc(INQUIRY, doc.name, for_update=True)
-		appointment = _book_locked(
+		return _book_locked(
 			doc, patient, practitioner, date, time, appointment_type, service_unit, notes
 		)
-		if booking:
-			booking.db_set(
-				{
-					"linked_patient": patient,
-					"linked_patient_appointment": appointment,
-					"booking_status": "Confirmed",
-				}
-			)
-		return appointment
 
 
 def appointment_changed(doc, method=None):
 	if not frappe.db.exists("DocType", INQUIRY):
 		return
+	from talya.appointment_booking import STATE, is_online, is_pending
+
+	pending = is_pending(doc)
+	cancelled = doc.status == "Cancelled" or doc.docstatus == 2
+	state = doc.get(STATE)
+	if is_online(doc) and cancelled and state not in ("Rejected", "Cancelled"):
+		frappe.db.set_value(doc.doctype, doc.name, STATE, "Cancelled", update_modified=False)
+		doc.set(STATE, "Cancelled")
+		state = "Cancelled"
 	for name in frappe.get_all(INQUIRY, filters={"linked_patient_appointment": doc.name}, pluck="name"):
 		row = frappe.get_doc(INQUIRY, name)
-		cancelled = doc.status == "Cancelled" or doc.docstatus == 2
-		row.db_set(
-			{
-				"status": "Closed" if cancelled else "Booked",
-				"preferred_date": doc.appointment_date,
-				"preferred_time": doc.appointment_time,
-				"healthcare_practitioner": doc.practitioner,
-			}
-		)
+		values = {
+			"preferred_date": doc.appointment_date,
+			"preferred_time": doc.appointment_time,
+			"healthcare_practitioner": doc.practitioner,
+		}
+		if not pending:
+			values["status"] = "Closed" if cancelled or (is_online(doc) and row.status == "Closed") else "Booked"
+		frappe.db.set_value(INQUIRY, row.name, values)
 		if row.website_booking:
-			frappe.db.set_value(
-				"Talya Online Booking",
-				row.website_booking,
-				"booking_status",
-				"Cancelled" if cancelled else ("Completed" if doc.status == "Closed" else "Confirmed"),
+			import datetime
+
+			legacy_state = (
+				"Rejected" if state == "Rejected" else "Cancelled" if cancelled
+				else "Pending" if pending else "Completed" if doc.status == "Closed" else "Confirmed"
 			)
+			legacy = {"booking_status": legacy_state}
+			if state == "Rejected":
+				legacy["rejection_reason"] = doc.get("custom_talya_rejection_reason")
+			if state == "Confirmed":
+				legacy.update({
+					"appointment_type": doc.appointment_type,
+					"service_unit": doc.service_unit,
+					"appointment_end_time": (
+						get_datetime(doc.appointment_end_datetime).time()
+						if doc.appointment_end_datetime else (
+							datetime.datetime.combine(getdate(doc.appointment_date), get_time(doc.appointment_time))
+							+ datetime.timedelta(minutes=doc.duration)
+						).time()
+					),
+				})
+			frappe.db.set_value("Talya Online Booking", row.website_booking, legacy)

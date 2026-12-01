@@ -44,6 +44,18 @@ doctype_js = {
 doctype_list_js = {
 	"Talya Online Booking": "public/js/talya_online_booking_list.js",
 }
+extend_doctype_class = {
+	"Patient Appointment": "talya.appointment_booking.OnlineAppointmentMixin",
+}
+has_website_permission = {
+	"Patient Appointment": "talya.appointment_booking.website_permission",
+}
+override_whitelisted_methods = {
+	"healthcare.healthcare.doctype.patient_appointment.patient_appointment.update_status": "talya.appointment_booking.update_status",
+	"healthcare.healthcare.doctype.patient_appointment.patient_appointment.invoice_appointment": "talya.appointment_booking.invoice_appointment",
+	"healthcare.healthcare.doctype.patient_appointment.patient_appointment.update_fee_validity": "talya.appointment_booking.update_fee_validity",
+	"healthcare.healthcare.doctype.patient_appointment.patient_appointment.make_encounter": "talya.appointment_booking.make_encounter",
+}
 
 before_request = ["talya.communication.before_request", "talya.seo.before_request"]
 after_request = ["talya.seo.after_request"]

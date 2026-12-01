@@ -152,7 +152,8 @@ frappe.provide('talya.booking_desk');
     wrapper.text(__('Loading…'));
     try {
       const {message:data}=await frappe.call({method:'talya.internal_booking.slots',type:'GET',args:{practitioner:frm.doc.healthcare_practitioner,
-        date:frm.doc.preferred_date,appointment_type:frm.doc.appointment_type,service_unit:frm.doc.service_unit || undefined,patient:frm.doc.linked_patient || undefined}});
+        date:frm.doc.preferred_date,appointment_type:frm.doc.appointment_type,service_unit:frm.doc.service_unit || undefined,patient:frm.doc.linked_patient || undefined,
+        legacy_booking:frm.doc.name}});
       if (sequence!==frm.__talya_slot_sequence) return;
       const choice=data.slots.find(row=>row.time===String(frm.doc.preferred_time).slice(0,5) && row.service_unit===frm.doc.service_unit);
       await frm.set_value('appointment_end_time',choice ? choice.end_time + ':00' : '');
@@ -169,6 +170,10 @@ frappe.provide('talya.booking_desk');
   }
   frappe.ui.form.on('Talya Online Booking',{
     async refresh(frm) {
+      if (frm.doc.linked_patient_appointment) {
+        frm.add_custom_button(__('Open Patient Appointment'),()=>frappe.set_route('Form','Patient Appointment',frm.doc.linked_patient_appointment));
+        return;
+      }
       frm.set_query('healthcare_practitioner',()=>({filters:{status:'Active',department:frm.doc.medical_department,custom_show_on_talya_website:1,custom_enable_talya_online_booking:1}}));
       frm.set_query('appointment_type',()=>({filters:{allow_booking_for:'Practitioner'}}));
       for (const field of ['medical_department','healthcare_practitioner','appointment_type','service_unit','preferred_date','preferred_time']) {

@@ -70,7 +70,13 @@ def _busy_appointments(doc, units, lock=False):
 	# A locking read is necessary after waiting for a resource: a repeatable-read
 	# transaction may already hold an older snapshot from loading its inquiry.
 	conditions = ["practitioner = %(practitioner)s"]
-	params = {"practitioner": doc.practitioner, "date": doc.appointment_date, "name": doc.name or ""}
+	date = getdate(doc.appointment_date)
+	params = {
+		"practitioner": doc.practitioner or "",
+		"date": date,
+		"previous_date": date - datetime.timedelta(days=1),
+		"name": doc.name or "",
+	}
 	if units:
 		conditions.append("service_unit in %(units)s")
 		params["units"] = tuple(units)
@@ -78,10 +84,10 @@ def _busy_appointments(doc, units, lock=False):
 		conditions.append("patient = %(patient)s")
 		params["patient"] = doc.patient
 	return frappe.db.sql(
-		"""select name, practitioner, patient, service_unit, appointment_time,
-			duration, appointment_type from `tabPatient Appointment`
-		where appointment_date = %(date)s and name != %(name)s
-		and status != 'Cancelled' and docstatus != 2 and ("""
+		"""select name, practitioner, patient, service_unit, appointment_date, appointment_time,
+			duration, appointment_type, custom_talya_confirmation_state from `tabPatient Appointment`
+		where appointment_date between %(previous_date)s and %(date)s and name != %(name)s
+		and appointment_time is not null and coalesce(status, '') != 'Cancelled' and docstatus != 2 and ("""
 		+ " or ".join(conditions)
 		+ ")"
 		+ (" for update" if lock else ""),
@@ -90,19 +96,75 @@ def _busy_appointments(doc, units, lock=False):
 	)
 
 
-def availability(doc, lock=False):
-	"""Use Healthcare's schedule/leave checks; do not change its public slot API."""
-	from healthcare.healthcare.doctype.patient_appointment.patient_appointment import get_availability_data
+def _legacy_holds(doc, units, lock=False):
+	params = {
+		"practitioner": doc.practitioner or "",
+		"date": doc.appointment_date,
+		"legacy": doc.get("custom_talya_legacy_booking") or "",
+	}
+	conditions = ["healthcare_practitioner = %(practitioner)s"]
+	if units:
+		conditions.append("service_unit in %(units)s")
+		params["units"] = tuple(units)
+	if doc.patient:
+		conditions.append("linked_patient = %(patient)s")
+		params["patient"] = doc.patient
+	rows = frappe.db.sql(
+		"""select name, healthcare_practitioner as practitioner, linked_patient as patient,
+			service_unit, preferred_date as appointment_date, preferred_time as appointment_time,
+			appointment_type from `tabTalya Online Booking`
+		where preferred_date = %(date)s and preferred_time is not null
+		and booking_status in ('Pending', 'Confirmed')
+		and coalesce(linked_patient_appointment, '') = '' and name != %(legacy)s and ("""
+		+ " or ".join(conditions)
+		+ ")"
+		+ (" for update" if lock else ""),
+		params,
+		as_dict=True,
+	)
+	if rows:
+		default_type = frappe.db.get_single_value("Healthcare Settings", "default_appointment_type")
+		for row in rows:
+			row.appointment_type = row.appointment_type or default_type
+	return rows
 
+
+def _interval(row):
+	start = _moment(row.appointment_date, row.appointment_time)
+	minutes = flt(row.duration) or flt(
+		frappe.db.get_value("Appointment Type", row.appointment_type, "default_duration")
+	)
+	if minutes > 0:
+		return start, start + datetime.timedelta(minutes=minutes)
+	date = getdate(row.appointment_date)
+	return _moment(date, "00:00"), _moment(date + datetime.timedelta(days=1), "00:00")
+
+
+def _schedule_groups(doc, date, public):
+	from healthcare.healthcare.doctype.patient_appointment import patient_appointment as healthcare
+
+	if not public:
+		return healthcare.get_availability_data(str(date), doc.practitioner, doc)["slot_details"]
+	# The public API deliberately cannot call Healthcare's visit API, which
+	# requires access to the Patient. Use the same schedule and leave helpers
+	# without transferring the private fee-validity or appointment data.
+	practitioner = frappe.get_doc("Healthcare Practitioner", doc.practitioner)
+	healthcare.check_employee_wise_availability(date, practitioner)
+	return healthcare.get_available_slots(practitioner, date) + healthcare.get_availability_slots(
+		practitioner, date, doc.appointment_type
+	)
+
+
+def availability(doc, lock=False, public=False):
+	"""Use Healthcare's schedule/leave checks; do not change its public slot API."""
 	date = getdate(doc.appointment_date)
 	if date < getdate():
 		frappe.throw(_("Appointment date cannot be in the past."))
 	if frappe.db.get_value("Healthcare Practitioner", doc.practitioner, "status") != "Active":
 		frappe.throw(_("The practitioner is not active."))
 	duration = _duration(doc.appointment_type, lock=lock)
-	data = get_availability_data(str(date), doc.practitioner, doc)
 	groups = {}
-	for group in data["slot_details"]:
+	for group in _schedule_groups(doc, date, public):
 		unit = group.get("service_unit") or ""
 		groups.setdefault(unit, [])
 		for window in group.get("avail_slot", []):
@@ -112,7 +174,7 @@ def availability(doc, lock=False):
 					(_moment(date, window.get("from_time")), _moment(date, window.get("to_time")))
 				)
 	units = [unit for unit in groups if unit]
-	busy = _busy_appointments(doc, units, lock=lock)
+	busy = _busy_appointments(doc, units, lock=lock) + _legacy_holds(doc, units, lock=lock)
 	department = frappe.db.get_value("Healthcare Practitioner", doc.practitioner, "department")
 	scopes = [scope for scope in [doc.practitioner, department, *units] if scope]
 	# Match Healthcare's final unavailability validator, including department and
@@ -135,22 +197,15 @@ def availability(doc, lock=False):
 		if room and (room.is_group or not room.allow_appointments):
 			continue
 		if room:
-			room.check_permission("read")
+			if not public:
+				room.check_permission("read")
 			room_options.append(unit)
 		if doc.service_unit and unit != doc.service_unit:
 			continue
 		blocked = []
 		room_bookings = []
 		for row in busy:
-			start = _moment(date, row.appointment_time)
-			minutes = flt(row.duration) or flt(
-				frappe.db.get_value("Appointment Type", row.appointment_type, "default_duration")
-			)
-			interval = (
-				(start, start + datetime.timedelta(minutes=minutes))
-				if minutes > 0
-				else (_moment(date, "00:00"), _moment(date + datetime.timedelta(days=1), "00:00"))
-			)
+			interval = _interval(row)
 			if row.practitioner == doc.practitioner or (doc.patient and row.patient == doc.patient):
 				blocked.append(interval)
 			elif unit and row.service_unit == unit:
@@ -198,7 +253,8 @@ def availability(doc, lock=False):
 
 
 @frappe.whitelist(methods=["GET"])
-def slots(practitioner, date, appointment_type, patient=None, service_unit=None, appointment_name=None):
+def slots(practitioner, date, appointment_type, patient=None, service_unit=None, appointment_name=None,
+	legacy_booking=None):
 	if frappe.session.user == "Guest":
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	if appointment_name:
@@ -207,6 +263,12 @@ def slots(practitioner, date, appointment_type, patient=None, service_unit=None,
 	else:
 		frappe.has_permission("Patient Appointment", "create", throw=True)
 		doc = frappe.new_doc("Patient Appointment")
+	if legacy_booking and not appointment_name:
+		from talya.online_booking import _booking
+
+		legacy = _booking(legacy_booking)
+		if legacy.booking_status == "Pending" and not legacy.linked_patient_appointment:
+			doc.custom_talya_legacy_booking = legacy.name
 	for doctype, name in [
 		("Healthcare Practitioner", practitioner),
 		("Appointment Type", appointment_type),
@@ -227,19 +289,7 @@ def slots(practitioner, date, appointment_type, patient=None, service_unit=None,
 	return availability(doc)
 
 
-def validate_appointment(doc, method=None):
-	"""Final check for new/rescheduled visits, serialized across doctor and room."""
-	if doc.appointment_for != "Practitioner" or not doc.practitioner or doc.appointment_based_on_check_in:
-		return
-	if doc.status == "Cancelled" or doc.docstatus == 2:
-		return
-	old = doc.get_doc_before_save()
-	if old and not any(
-		_scheduling_value(doc, field) != _scheduling_value(old, field) for field in SCHEDULING_FIELDS
-	):
-		return
-	if not (doc.appointment_date and doc.appointment_time and doc.appointment_type):
-		return  # Healthcare supplies the ordinary mandatory-field feedback.
+def lock_resources(doc, old=None):
 	for doctype, field in [
 		("Patient", "patient"),
 		("Healthcare Practitioner", "practitioner"),
@@ -248,7 +298,24 @@ def validate_appointment(doc, method=None):
 		values = {row.get(field) for row in [doc, old] if row and row.get(field)}
 		for value in sorted(values):
 			frappe.db.get_value(doctype, value, "name", for_update=True)
-	result = availability(doc, lock=True)
+
+
+def validate_appointment(doc, method=None, recheck=False):
+	"""Final check for new/rescheduled visits, serialized across doctor and room."""
+	if doc.status == "Cancelled" or doc.docstatus == 2:
+		return
+	old = doc.get_doc_before_save()
+	if old and not recheck and not any(
+		_scheduling_value(doc, field) != _scheduling_value(old, field) for field in SCHEDULING_FIELDS
+	):
+		return
+	if not (doc.appointment_date and doc.appointment_time and doc.appointment_type):
+		return  # Healthcare supplies the ordinary mandatory-field feedback.
+	lock_resources(doc, old)
+	if doc.appointment_for != "Practitioner" or not doc.practitioner or doc.appointment_based_on_check_in:
+		_check_other_booking_modes(doc)
+		return
+	result = availability(doc, lock=True, public=frappe.session.user == "Guest")
 	chosen = next(
 		(
 			row
@@ -261,3 +328,19 @@ def validate_appointment(doc, method=None):
 	if not chosen:
 		frappe.throw(_("The requested slot is no longer available. Please select another slot."))
 	doc.duration = chosen["duration"]
+
+
+def _check_other_booking_modes(doc):
+	"""Keep Healthcare's queue/capacity rules and honor online holds in these modes."""
+	units = [doc.service_unit] if doc.service_unit else []
+	holds = [
+		row for row in _busy_appointments(doc, units, lock=True)
+		if row.custom_talya_confirmation_state == "Pending"
+	]
+	holds += _legacy_holds(doc, units, lock=True)
+	start = _moment(doc.appointment_date, doc.appointment_time)
+	minutes = flt(doc.duration) or flt(
+		frappe.db.get_value("Appointment Type", doc.appointment_type, "default_duration")
+	)
+	if any(_overlaps(start, start + datetime.timedelta(minutes=minutes), _interval(row)) for row in holds):
+		frappe.throw(_("The requested slot is no longer available. Please select another slot."))

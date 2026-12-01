@@ -85,5 +85,13 @@ class TalyaPatientInquiry(Document):
 				self.consent_recorded_at = now_datetime()
 		if self.status == "Booked" and not self.linked_patient_appointment:
 			frappe.throw(_("Book a Healthcare appointment before marking this inquiry Booked."))
-		if old and old.linked_patient_appointment and self.status not in ("Booked", "Closed"):
-			frappe.throw(_("Manage the linked appointment before changing this status."))
+		if self.linked_patient_appointment:
+			from talya.appointment_booking import STATE
+
+			pending = (
+				frappe.db.get_value("Patient Appointment", self.linked_patient_appointment, STATE) == "Pending"
+			)
+			if pending and self.status == "Booked":
+				frappe.throw(_("Confirm the online booking before marking this inquiry Booked."))
+			if old and old.linked_patient_appointment and not pending and self.status not in ("Booked", "Closed"):
+				frappe.throw(_("Manage the linked appointment before changing this status."))

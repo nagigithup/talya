@@ -58,7 +58,7 @@ frappe.provide('talya.internal_booking');
         {fieldtype:'Data', fieldname:'end_time', label:__('End Time'), read_only:1},
         {fieldtype:'HTML', fieldname:'available_slots'},
       ],
-      primary_action_label:__('Book'),
+      primary_action_label:frm.doc.custom_talya_confirmation_state === 'Pending' ? __('Select time') : __('Book'),
       primary_action:async () => {
         if (!selected || !frm.doc.patient) return;
         const choice = {...selected}, values = dialog.get_values();
@@ -163,6 +163,29 @@ frappe.provide('talya.internal_booking');
     if (frm.doc.appointment_time) frm.set_value('appointment_time',null);
   };
   frappe.ui.form.on('Patient Appointment',{
+    refresh(frm) {
+      if (frm.doc.custom_talya_booking_source !== 'Online') return;
+      frm.dashboard.set_headline_alert(__(frm.doc.custom_talya_confirmation_state), 'blue');
+      if (frm.doc.custom_talya_confirmation_state !== 'Pending' || !frm.perm[0]?.write) return;
+      if (!frappe.user.has_role('Talya Receptionist') && !frappe.user.has_role('System Manager')) return;
+      const run = async (method, args = {}) => {
+        if (frm.is_dirty()) await frm.save();
+        await frappe.call({
+          method:'talya.appointment_booking.' + method,
+          args:{name:frm.doc.name,expected_modified:frm.doc.modified,...args},
+          freeze:true,
+        });
+        await frm.reload_doc();
+      };
+      frm.add_custom_button(__('Confirm Online Booking'),()=>{
+        frappe.confirm(__('Confirm this online booking?'),()=>run('confirm'));
+      });
+      frm.add_custom_button(__('Reschedule'),()=>talya.internal_booking.open(frm),__('Actions'));
+      frm.add_custom_button(__('Reject'),()=>frappe.prompt(
+        {fieldname:'reason',fieldtype:'Small Text',label:__('Rejection Reason'),reqd:1},
+        values=>run('reject',values),__('Reject Booking')
+      ),__('Actions'));
+    },
     practitioner:changed, appointment_date:changed, appointment_type:changed, service_unit:changed,
   });
 })();
