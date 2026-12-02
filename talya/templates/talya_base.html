@@ -14,5 +14,8 @@
 <link rel="preload" href="/assets/frappe/css/fonts/inter/Inter-Black.woff2" as="font" type="font/woff2" crossorigin>{% endif %}
 <link rel="stylesheet" href="/assets/talya/css/talya.css?v={{ asset_versions['css/talya.css'] }}">
 <link rel="stylesheet" href="/assets/talya/css/public-pages.css?v={{ asset_versions['css/public-pages.css'] }}">
-{% if page_kind == 'home' %}<link rel="preload" as="image" href="/assets/talya/images/dr-farouq.webp?v={{ asset_versions['images/dr-farouq.webp'] }}">{% endif %}
+{% if page_kind == 'home' %}
+{% if hero_announcements %}<link rel="preload" as="image" href="{{ hero_announcements[0].image | e }}">
+{% else %}<link rel="preload" as="image" href="/assets/talya/images/dr-farouq.webp?v={{ asset_versions['images/dr-farouq.webp'] }}">{% endif %}
+{% endif %}
 {% endblock %}

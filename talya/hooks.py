@@ -43,6 +43,7 @@ doctype_js = {
 }
 doctype_list_js = {
 	"Talya Online Booking": "public/js/talya_online_booking_list.js",
+	"Patient Appointment": "public/js/talya_patient_appointment_list.js",
 }
 extend_doctype_class = {
 	"Patient Appointment": "talya.appointment_booking.OnlineAppointmentMixin",

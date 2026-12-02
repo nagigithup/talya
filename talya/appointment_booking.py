@@ -1,7 +1,5 @@
 """Online booking lifecycle on Healthcare Patient Appointment."""
 
-import uuid
-
 import frappe
 from frappe import _
 from frappe.model.document import Document
@@ -9,6 +7,7 @@ from frappe.utils import get_datetime, get_time, getdate, now_datetime
 
 from talya import internal_booking
 from talya.booking import validate_public_practitioner
+from talya.booking_numbers import appointment_name, dubai_creation_date, website_booking_number
 from talya.permissions import RECEPTION_ROLE
 from talya.recipients import assert_patient_recipient, normalize_phone
 
@@ -26,6 +25,7 @@ REJECTION = "custom_talya_rejection_reason"
 RECEPTION_NOTES = "custom_talya_reception_notes"
 NOTES_LEVEL = 10
 SMS_ATTEMPT = "custom_talya_confirmation_sms_at"
+ATTENDED_STATUSES = ("Checked In", "Checked Out", "Closed")
 OWNED_FIELDS = (
 	SOURCE,
 	STATE,
@@ -132,6 +132,12 @@ def assert_booking_automation():
 
 
 class OnlineAppointmentMixin(Document):
+	def autoname(self):
+		date = dubai_creation_date(self.creation)
+		self.name = appointment_name(date)
+		if is_pending(self) and self.flags.talya_booking_operation is _OPERATION and not self.get(REFERENCE):
+			self.set(REFERENCE, website_booking_number(date))
+
 	def before_insert(self):
 		parent = getattr(super(), "before_insert", None)
 		if parent:
@@ -187,8 +193,12 @@ class OnlineAppointmentMixin(Document):
 			# The online request has no clinical lifecycle until confirmation.
 			# SQL NULL keeps it out of the native calendar and patient-facing appointment list.
 			self.status = None
-		else:
-			super().set_status()
+			return
+		if is_online(self) and self.get(STATE) == "Confirmed" and getdate(self.appointment_date) < getdate():
+			# Healthcare would auto-mark past dates as No Show. For online
+			# bookings retain the existing lifecycle until staff record attendance.
+			return
+		super().set_status()
 
 	def validate_set_only_once(self):
 		old = self.get_doc_before_save()
@@ -320,10 +330,6 @@ def prepare_pending(
 	return doc
 
 
-def new_reference():
-	return "TLY-" + uuid.uuid4().hex.upper()
-
-
 def insert_pending(doc, public=False):
 	doc.insert(ignore_permissions=public)
 	return doc
@@ -448,7 +454,7 @@ def update_status(appointment_id, status):
 
 	from talya.inquiries import appointment_changed
 
-	doc = frappe.get_doc(APPOINTMENT, appointment_id)
+	doc = frappe.get_doc(APPOINTMENT, appointment_id, for_update=status == "No Show")
 	doc.check_permission("write")
 	if is_pending(doc):
 		if status == "Cancelled":
@@ -456,6 +462,8 @@ def update_status(appointment_id, status):
 		frappe.throw(_("Confirm the online booking before changing the appointment status."))
 	if is_online(doc) and doc.get(STATE) in ("Cancelled", "Rejected") and status != "Cancelled":
 		frappe.throw(_("A closed online request cannot be reopened."))
+	if is_online(doc) and status == "No Show" and doc.status in ATTENDED_STATUSES:
+		frappe.throw(_("A booking with recorded attendance cannot be marked as No Show."))
 	result = standard(appointment_id, status)
 	if status == "Cancelled":
 		appointment_changed(doc.reload())

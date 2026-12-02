@@ -164,10 +164,43 @@ frappe.provide('talya.internal_booking');
   };
   frappe.ui.form.on('Patient Appointment',{
     refresh(frm) {
-      if (frm.doc.custom_talya_booking_source !== 'Online') return;
-      frm.dashboard.set_headline_alert(__(frm.doc.custom_talya_confirmation_state), 'blue');
-      if (frm.doc.custom_talya_confirmation_state !== 'Pending' || !frm.perm[0]?.write) return;
+      if (!frm.is_new() && frm.doc.docstatus === 0 && !frm.save_disabled && frm.perm[0]?.write) {
+        frm.page.set_primary_action(__('Save'), btn => {
+          if (!frm.is_dirty()) {
+            frappe.show_alert({message:__('No changes in document'), indicator:'orange'});
+            return;
+          }
+          // Frappe's form save releases the button on validation and request
+          // errors. Its promise can remain pending on client-side validation.
+          frm.save('Save', null, btn);
+        });
+      }
+      if (frm.doc.custom_talya_booking_source !== 'Online' || !frm.perm[0]?.write) return;
       if (!frappe.user.has_role('Talya Receptionist') && !frappe.user.has_role('System Manager')) return;
+      const state = frm.doc.custom_talya_confirmation_state;
+      const status = frm.doc.status;
+      if (state === 'Confirmed' && !['Checked In','Checked Out','Closed','Cancelled'].includes(status)) {
+        const action = async (method, args = {}) => {
+          if (frm.is_dirty()) await frm.save();
+          await frappe.call({
+            method:'healthcare.healthcare.doctype.patient_appointment.patient_appointment.' + method,
+            args:{appointment_id:frm.doc.name,...args},
+            type:'POST',
+            freeze:true,
+          });
+          await frm.reload_doc();
+        };
+        const standardCheckIn = frm.doc.appointment_based_on_check_in && ['Open','Confirmed','No Show'].includes(status);
+        if (!standardCheckIn) {
+          frm.add_custom_button(__('Check In'),()=>action('check_in_appointment'),__('Actions'));
+        }
+        if (status !== 'No Show') {
+          frm.add_custom_button(__('Mark as No Show'),()=>{
+            frappe.confirm(__('Mark this booking as No Show?'),()=>action('update_status',{status:'No Show'}));
+          },__('Actions'));
+        }
+      }
+      if (state !== 'Pending') return;
       const run = async (method, args = {}) => {
         if (frm.is_dirty()) await frm.save();
         await frappe.call({

@@ -8,24 +8,29 @@
   "patient_name",
   "mobile_number",
   "normalized_phone",
+  "visit_column",
   "healthcare_practitioner",
   "requested_service",
   "preferred_date",
   "preferred_time",
+  "status_column",
   "source",
   "status",
-  "notes",
   "website_booking",
   "linked_patient",
   "linked_patient_appointment",
+  "follow_up_section",
   "whatsapp_consent",
   "consent_recorded_at",
-  "opt_out",
-  "import_key",
-  "wa_profile",
   "consent_phone",
+  "opt_out",
+  "verification_column",
+  "wa_profile",
   "recipient_changed_at",
-  "patient_verified_at"
+  "patient_verified_at",
+  "import_key",
+  "notes_column",
+  "notes"
  ],
  "fields": [
   {
@@ -164,6 +169,26 @@
    "fieldtype": "Datetime",
    "label": "Patient Identity Verified At",
    "read_only": 1
+  },
+  {
+   "fieldname": "visit_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "follow_up_section",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "verification_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "notes_column",
+   "fieldtype": "Column Break"
   }
  ],
  "permissions": [

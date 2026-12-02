@@ -351,7 +351,6 @@ def _submit_new_request(payload, flow, request_key):
 	if time not in requestable_slots(practitioner, date):
 		frappe.throw(_("The selected slot is no longer available."))
 	metadata = {
-		appointment_booking.REFERENCE: appointment_booking.new_reference(),
 		appointment_booking.PATIENT_TYPE: patient_type,
 		appointment_booking.KEY: request_key,
 		appointment_booking.LANGUAGE: frappe.local.lang,

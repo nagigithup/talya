@@ -1,0 +1,80 @@
+{
+ "doctype": "DocType",
+ "name": "Talya Website Announcement",
+ "module": "Talya",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "field_order": [
+  "image",
+  "caption_ar",
+  "caption_en",
+  "enabled",
+  "starts_at",
+  "ends_at",
+  "display_order"
+ ],
+ "fields": [
+  {
+   "fieldname": "image",
+   "fieldtype": "Attach Image",
+   "label": "Announcement Image",
+   "description": "Upload a public JPEG, PNG, WebP, GIF or AVIF image.",
+   "reqd": 1,
+   "make_attachment_public": 1
+  },
+  {
+   "fieldname": "caption_ar",
+   "fieldtype": "Data",
+   "label": "Announcement Caption (Arabic)",
+   "length": 120,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "caption_en",
+   "fieldtype": "Data",
+   "label": "Announcement Caption (English)",
+   "length": 120,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Publish on Website",
+   "default": "0",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "starts_at",
+   "fieldtype": "Datetime",
+   "label": "Announcement Start",
+   "description": "Leave blank to use the current time in the site's time zone."
+  },
+  {
+   "fieldname": "ends_at",
+   "fieldtype": "Datetime",
+   "label": "Announcement End",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "display_order",
+   "fieldtype": "Int",
+   "label": "Display Order",
+   "description": "Lower numbers appear first.",
+   "default": "10"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  }
+ ],
+ "search_fields": "caption_ar,caption_en",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

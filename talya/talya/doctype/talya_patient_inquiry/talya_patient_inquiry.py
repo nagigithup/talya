@@ -3,10 +3,14 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cint, now_datetime
 
+from talya.booking_numbers import dubai_creation_date, inquiry_name
 from talya.recipients import assert_patient_recipient, normalize_phone
 
 
 class TalyaPatientInquiry(Document):
+	def autoname(self):
+		self.name = inquiry_name(dubai_creation_date(self.creation))
+
 	def on_update(self):
 		from talya.communication import detach_previous_profile, link_profile
 

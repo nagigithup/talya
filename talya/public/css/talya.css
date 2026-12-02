@@ -39,7 +39,7 @@
   .talya-site[dir=rtl] .hero-visual > img { transform: translateX(-50%); }
 }
 
-/* Doctor slides share one fixed visual area; the surrounding hero never moves. */
+/* The slides share one fixed visual area. */
 .hero-slider { touch-action: pan-y; }
 .hero .trust-row { flex-wrap: wrap; row-gap: 12px; }
 .hero .trust-row > div { white-space: nowrap; }
@@ -58,6 +58,107 @@
 }
 /* An outgoing portrait must never paint beneath another doctor's information. */
 .hero-slide.is-active { display: block; pointer-events: auto; isolation: isolate; }
+.hero-slide.hero-slide-announcement.is-active {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 12px;
+  padding-block: 12px 76px;
+}
+.hero-slider:has(.hero-slide-announcement.is-active) > :is(.hero-ring, .hero-cross) {
+  visibility: hidden;
+}
+.hero-announcement-trigger {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 0;
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  cursor: zoom-in;
+}
+.hero-announcement-trigger::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: auto 3% 0;
+  aspect-ratio: 2 / 1;
+  max-block-size: 100%;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  background: rgba(7, 137, 165, .07);
+  pointer-events: none;
+}
+.hero-announcement-image {
+  display: block;
+  inline-size: auto;
+  block-size: auto;
+  max-inline-size: 100%;
+  max-block-size: 100%;
+  object-fit: contain;
+  border-radius: 12px;
+}
+.hero-announcement-preview[open] {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  block-size: 100dvh;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+}
+.hero-announcement-preview::backdrop {
+  background: rgba(8, 24, 42, .86);
+}
+html:has(.hero-announcement-preview[open]) {
+  overflow: hidden;
+}
+.hero-announcement-preview-image {
+  place-self: center;
+  inline-size: auto;
+  block-size: auto;
+  max-inline-size: 100%;
+  max-block-size: 100%;
+  object-fit: contain;
+}
+.hero-announcement-close {
+  justify-self: end;
+  min-block-size: 44px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: white;
+  color: var(--navy);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.hero-announcement-trigger:focus-visible,
+.hero-announcement-close:focus-visible {
+  outline: 3px solid var(--cyan);
+  outline-offset: 3px;
+}
+.hero-slide-announcement .doctor-badge {
+  position: static;
+  justify-self: start;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .hero-slide-mehira .hero-note { width: 130px; }
 .hero-slide .hero-portrait {
   position: absolute;
@@ -94,6 +195,7 @@
   border-radius: 999px;
   background: rgba(255,255,255,.94);
   box-shadow: 0 5px 18px rgba(16,43,82,.1);
+  max-width: 100%;
 }
 .hero-slider-controls button {
   display: grid;
@@ -111,7 +213,9 @@
 .hero-slider-controls button:hover { background: #e7f5f8; }
 .hero-slider-controls button:focus-visible,
 .hero-slider:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
-.hero-slider-dots { display: flex; }
+.hero-slider-dots { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.hero-slider-dots [hidden] { display: none; }
+.hero-slider-dots button { flex: 0 0 36px; }
 .hero-slider-dot::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #a9c6d0; }
 .hero-slider-dot[aria-current=true]::after { background: var(--teal); box-shadow: 0 0 0 3px #d8f1f6; }
 .hero-slider-controls .hero-slider-toggle { font-size: 15px; }
@@ -150,6 +254,7 @@
   }
   /* The final 64px belong to controls, outside both portrait/info slide layers. */
   .hero .hero-slide { inset-block-end: 64px; }
+  .hero-slide.hero-slide-announcement.is-active { padding-block-end: 8px; }
   .hero .hero-ring { bottom: 69px; }
   .hero .hero-slider-controls {
     inset: auto auto 8px 50%;

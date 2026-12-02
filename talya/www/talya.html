@@ -19,26 +19,35 @@
           </div>
           <div class="trust-row"><div><strong dir="ltr">3</strong><span data-i18n="care_areas">{{ labels.care_areas | e }}</span></div><div><svg aria-hidden="true"><use href="#icon-users"/></svg><strong dir="ltr">2</strong><span data-i18n="hero_doctors">{{ labels.hero_doctors | e }}</span></div><div><svg aria-hidden="true"><use href="#icon-heart-shield"/></svg><span data-i18n="hero_compassion">{{ labels.hero_compassion | e }}</span></div></div>
         </div>
-        <div class="hero-visual hero-slider" role="region" aria-roledescription="carousel" aria-label="{{ labels.our_doctors | e }}" tabindex="0">
+        <div class="hero-visual hero-slider" role="region" aria-roledescription="{{ labels.hero_carousel | e }}" aria-label="{{ (labels.hero_carousel_label if hero_announcements else labels.our_doctors) | e }}" tabindex="0">
           <div class="hero-ring"></div><div class="hero-cross">+</div>
-          <div class="hero-slide is-active" data-doctor="farouq" role="group" aria-roledescription="slide" aria-label="1 / 2" aria-hidden="false">
-            <img class="hero-portrait" src="/assets/talya/images/dr-farouq.webp?v={{ asset_versions['images/dr-farouq.webp'] }}" alt="{{ profiles.farouq.name | e }}" width="1182" height="1330" fetchpriority="high">
+          {% for announcement in hero_announcements %}
+          <div class="hero-slide hero-slide-announcement{% if loop.first %} is-active{% endif %}" data-announcement="{{ announcement.id | e }}" role="group" aria-roledescription="{{ labels.hero_slide | e }}" aria-label="{{ loop.index }} / {{ hero_slides | length }}" aria-hidden="{{ 'false' if loop.first else 'true' }}"{% if not loop.first %} inert{% endif %}>
+            <button class="hero-announcement-trigger" type="button" aria-haspopup="dialog" aria-controls="talya-announcement-preview" aria-label="{{ labels.hero_enlarge_announcement.format(announcement[language][0]) | e }}">
+              <img class="hero-announcement-image" src="{{ announcement.image | e }}" alt=""{% if loop.first %} fetchpriority="high"{% else %} decoding="async"{% endif %}>
+            </button>
+            <div class="doctor-badge"><b dir="auto">{{ announcement[language][0] | e }}</b></div>
+          </div>
+          {% endfor %}
+          <div class="hero-slide{% if not hero_announcements %} is-active{% endif %}" data-doctor="farouq" role="group" aria-roledescription="{{ labels.hero_slide | e }}" aria-label="{{ (hero_announcements | length) + 1 }} / {{ hero_slides | length }}" aria-hidden="{{ 'true' if hero_announcements else 'false' }}"{% if hero_announcements %} inert{% endif %}>
+            <img class="hero-portrait" src="/assets/talya/images/dr-farouq.webp?v={{ asset_versions['images/dr-farouq.webp'] }}" alt="{{ profiles.farouq.name | e }}" width="1182" height="1330"{% if hero_announcements %} decoding="async"{% else %} fetchpriority="high"{% endif %}>
             <div class="doctor-badge"><span class="badge-icon"><svg aria-hidden="true"><use href="#icon-tooth"/></svg></span><div><b data-hero-text="farouq_name">{{ profiles.farouq.name | e }}</b><small data-hero-text="farouq_specialty">{{ profiles.farouq.specialty | e }}</small></div></div>
             <div class="hero-note"><span aria-hidden="true">“</span><p data-hero-text="farouq_tagline">{{ labels.tagline | e }}</p></div>
           </div>
-          <div class="hero-slide hero-slide-mehira" data-doctor="mehira" role="group" aria-roledescription="slide" aria-label="2 / 2" aria-hidden="true" inert>
+          <div class="hero-slide hero-slide-mehira" data-doctor="mehira" role="group" aria-roledescription="{{ labels.hero_slide | e }}" aria-label="{{ hero_slides | length }} / {{ hero_slides | length }}" aria-hidden="true" inert>
             <img class="hero-portrait hero-portrait-mehira" src="/assets/talya/images/dr-mehira-original.webp?v={{ asset_versions['images/dr-mehira-original.webp'] }}" alt="{{ profiles.mehira.name | e }}" width="720" height="900" decoding="async">
             <div class="doctor-badge"><span class="badge-icon"><svg aria-hidden="true"><use href="#icon-stethoscope"/></svg></span><div><b data-hero-text="mehira_name">{{ profiles.mehira.name | e }}</b><small data-hero-text="mehira_specialty">{{ profiles.mehira.specialty | e }}</small></div></div>
             <div class="hero-note"><span aria-hidden="true">“</span><p data-hero-text="mehira_tagline">{{ labels.mehira_tagline | e }}</p></div>
           </div>
           <div class="hero-slider-controls">
-            <button class="hero-slider-prev" type="button" aria-label="Previous doctor"><span aria-hidden="true">‹</span></button>
-            <div class="hero-slider-dots" role="group" aria-label="Select doctor">
-              <button class="hero-slider-dot" type="button" data-slide="0" aria-label="Show Dr. Farouq Ejami" aria-current="true"></button>
-              <button class="hero-slider-dot" type="button" data-slide="1" aria-label="Show Dr. Mehira Fadl" aria-current="false"></button>
+            <button class="hero-slider-prev" type="button" aria-label="{{ labels.hero_previous | e }}"><span aria-hidden="true">‹</span></button>
+            <div class="hero-slider-dots" role="group" aria-label="{{ labels.hero_select | e }}">
+              {% for slide in hero_slides %}
+              <button class="hero-slider-dot" type="button" data-slide="{{ loop.index0 }}" aria-label="{{ labels.hero_show.format(slide[language][0]) | e }}" aria-current="{{ 'true' if loop.first else 'false' }}"></button>
+              {% endfor %}
             </div>
-            <button class="hero-slider-next" type="button" aria-label="Next doctor"><span aria-hidden="true">›</span></button>
-            <button class="hero-slider-toggle" type="button" aria-label="Pause slideshow"><span aria-hidden="true">Ⅱ</span></button>
+            <button class="hero-slider-next" type="button" aria-label="{{ labels.hero_next | e }}"><span aria-hidden="true">›</span></button>
+            <button class="hero-slider-toggle" type="button" aria-label="{{ labels.hero_pause | e }}"><span aria-hidden="true">Ⅱ</span></button>
           </div>
           <span class="hero-slider-status" role="status" aria-live="polite" aria-atomic="true"></span>
         </div>
@@ -126,12 +135,19 @@
     <section class="contact section" id="contact" aria-labelledby="contact-title"><div class="shell"><div class="contact-card"><div class="contact-copy"><span class="kicker" data-i18n="our_location">{{ labels.our_location | e }}</span><h2 id="contact-title"><a href="{{ contact_path }}" data-i18n="visit_talya">{{ labels.visit_talya | e }}</a></h2><div class="about-copy"><p data-i18n="about_one">{{ labels.about_one | e }}</p><p data-i18n="about_two">{{ labels.about_two | e }}</p></div><p class="contact-address" data-i18n="address">{{ labels.address | e }}</p><div class="public-hours"><p>{{ labels.clinic_hours | e }}</p><p><bdi dir="ltr">16:00–00:00</bdi> · {{ labels.dubai_timezone | e }}</p><p>{{ labels.walk_in_policy | e }}</p></div><div class="contact-links"><a href="tel:{{ phone | e }}"><svg><use href="#icon-phone"/></svg><span><small data-i18n="call_us">{{ labels.call_us | e }}</small><bdi class="talya-phone" dir="ltr">{{ phone_display | e }}</bdi></span></a><a href="tel:{{ additional_phone | e }}"><svg><use href="#icon-phone"/></svg><span><small data-i18n="additional_phone">{{ labels.additional_phone | e }}</small><bdi class="talya-phone" dir="ltr">{{ additional_phone_display | e }}</bdi></span></a><a href="mailto:talyamedicalrak@gmail.com"><svg><use href="#icon-mail"/></svg><span><small data-i18n="email_us">{{ labels.email_us | e }}</small><bdi class="talya-email" dir="ltr">talyamedicalrak@gmail.com</bdi></span></a></div><div class="contact-buttons"><a class="button button-primary" href="{{ maps_url | e }}" target="_blank" rel="noopener"><svg><use href="#icon-pin"/></svg><span data-i18n="open_maps">{{ labels.open_maps | e }}</span></a><a class="button button-whatsapp" href="{{ whatsapp_url | e }}" target="_blank" rel="noopener"><svg><use href="#icon-whatsapp"/></svg><span data-i18n="whatsapp">{{ labels.whatsapp | e }}</span></a></div></div><a class="map-visual reception-visual" href="{{ maps_url | e }}" target="_blank" rel="noopener" aria-label="Open Talya Medical Center in Google Maps"><img src="/assets/talya/images/talya-reception-styled.webp" alt="Talya Medical Center reception" width="1254" height="1254" loading="lazy"><div class="map-label"><img src="/assets/talya/images/talya-center-logo.jpeg" width="44" height="44" alt=""><b>{{ labels.clinic_name | e }}</b><small>{{ labels.location_short | e }}</small></div></a></div></div></section>
   </main>
 
+  {% if hero_announcements %}
+  <dialog class="hero-announcement-preview" id="talya-announcement-preview" aria-label="{{ labels.hero_announcement_preview | e }}">
+    <button class="hero-announcement-close" type="button" autofocus>{{ labels.hero_close_preview | e }}</button>
+    <img class="hero-announcement-preview-image" alt="">
+  </dialog>
+  {% endif %}
+
   {% include "templates/includes/talya_footer.html" %}
 
   {% include "templates/includes/talya_icons.html" %}
 </div>
 <script type="application/json" id="talya-translations">{{ public_translations | tojson }}</script>
-<script type="application/json" id="talya-hero-profiles">{{ hero_profiles | tojson }}</script>
+<script type="application/json" id="talya-hero-slides">{{ hero_slides | tojson }}</script>
 <script src="/assets/talya/js/talya.js?v={{ asset_versions['js/talya.js'] }}" defer></script>
 <script src="/assets/talya/js/hero-slider.js?v={{ asset_versions['js/hero-slider.js'] }}" defer></script>
 {% endblock %}
