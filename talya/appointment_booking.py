@@ -97,6 +97,7 @@ def ensure_reception_notes_permissions():
 	if not frappe.db.exists("Custom DocPerm", filters):
 		add_permission(APPOINTMENT, RECEPTION_ROLE, permlevel=NOTES_LEVEL, ptype="read")
 		update_permission_property(APPOINTMENT, RECEPTION_ROLE, NOTES_LEVEL, "write", 1)
+		update_permission_property(APPOINTMENT, RECEPTION_ROLE, NOTES_LEVEL, "export", 0)
 
 
 def is_online(doc):

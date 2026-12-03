@@ -1,0 +1,15 @@
+[
+ {
+  "doctype": "List View Settings",
+  "name": "Patient Appointment",
+  "disable_count": 0,
+  "disable_auto_refresh": 0,
+  "disable_sidebar_stats": 0,
+  "disable_automatic_recency_filters": 0,
+  "show_tags": 0,
+  "disable_comment_count": 0,
+  "disable_scrolling": 0,
+  "allow_edit": 0,
+  "fields": "[{\"fieldname\":\"title\",\"label\":\"Title\",\"width\":240.238},{\"fieldname\":\"status_field\",\"label\":\"الحالة\"},{\"fieldname\":\"department\",\"label\":\"Department\"},{\"fieldname\":\"patient\",\"label\":\"Patient\"},{\"fieldname\":\"appointment_time\",\"label\":\"Time\"},{\"fieldname\":\"appointment_date\",\"label\":\"Date\"},{\"fieldname\":\"name\",\"label\":\"المعرف\"}]"
+ }
+]

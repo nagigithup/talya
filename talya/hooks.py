@@ -35,6 +35,11 @@ fixtures = [
 			]
 		],
 	},
+	{
+		"dt": "List View Settings",
+		"prefix": "patient_appointment",
+		"filters": [["name", "=", "Patient Appointment"]],
+	},
 ]
 
 doctype_js = {
