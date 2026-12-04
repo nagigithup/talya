@@ -1,3 +1,4 @@
+from talya.website_content import PUBLIC_REDIRECTS as _public_redirects
 from talya.website_content import PUBLIC_ROUTES
 
 app_name = "talya"
@@ -70,13 +71,14 @@ website_route_rules = [
 	for route, (page, _language) in PUBLIC_ROUTES.items()
 ]
 website_redirects = [
-	{"source": "/", "target": "/en", "redirect_http_status": 301, "forward_query_parameters": True},
 	{
-		"source": r"/talya(?:\.html)?",
-		"target": "/en",
+		"source": source + (r"(?:\.html)?" if source != "/" else ""),
+		"target": target,
 		"redirect_http_status": 301,
-		"forward_query_parameters": True,
-	},
+		# Frappe appends the query to the end of the target, after any fragment.
+		"forward_query_parameters": "#" not in target,
+	}
+	for source, target in _public_redirects.items()
 ]
 whatsapp_access_guard = ["talya.inquiries.require_reception"]
 doc_events = {

@@ -55,7 +55,7 @@ async function localRequests(context) {
           title: document.title,
           h1: document.querySelector('h1').textContent.trim(),
           overflow: document.documentElement.scrollWidth > innerWidth,
-          broken: [...document.querySelectorAll('.talya-site img')].filter(i => !i.naturalWidth).map(i => i.getAttribute('src')),
+          broken: [...document.querySelectorAll('.talya-site img[src], .talya-site img[srcset]')].filter(i => !i.naturalWidth).map(i => i.getAttribute('src') || i.getAttribute('srcset')),
           whatsapp: [...document.querySelectorAll('a[href*="wa.me/"]')].map(a => a.href),
           cls: window.seoLayoutShift,
         }));
@@ -73,8 +73,11 @@ async function localRequests(context) {
           assert.equal(await page.locator('.doctor-info h3 a').count(), 2);
           assert.equal(await page.locator('#booking-form').count(), 1);
           const expected = ['farouq', 'mehira'];
+          const slideDoctors = await page.locator('.hero-slide').evaluateAll(slides => slides.map(slide => slide.dataset.doctor));
           for (let i = 0; i < 2; i++) {
-            await page.locator('.hero-slider-dot').nth(i).click();
+            const slideIndex = slideDoctors.indexOf(expected[i]);
+            assert.ok(slideIndex >= 0);
+            await page.locator(`.hero-slider-dot[data-slide="${slideIndex}"]`).click();
             await page.waitForFunction(doctor => document.querySelector('.hero-slider').dataset.activeDoctor === doctor, expected[i]);
             const identity = await page.locator('.hero-slide.is-active').evaluate(slide => ({
               id: slide.dataset.doctor, name: slide.querySelector('b').textContent,

@@ -9,6 +9,7 @@ from urllib.robotparser import RobotFileParser
 
 import frappe
 from werkzeug.datastructures import Headers
+from werkzeug.wrappers import Response
 
 from talya import seo
 from talya.website_content import DENTAL_SERVICES, DOCTORS, LABELS, MAPS_URL, PHONE, PUBLIC_ROUTES
@@ -186,6 +187,7 @@ class TestPublicSEO(unittest.TestCase):
 			data = json.loads(json.dumps(context.seo["json_ld"]))
 			clinic, webpage, website, breadcrumbs, person = data["@graph"]
 			self.assertEqual(clinic["@type"], "MedicalClinic")
+			self.assertEqual(clinic["url"], "https://clinic.example.com/en")
 			self.assertEqual(clinic["telephone"], PHONE)
 			self.assertEqual(clinic["hasMap"], MAPS_URL)
 			self.assertEqual(clinic["sameAs"], [MAPS_URL])
@@ -239,7 +241,6 @@ class TestPublicSEO(unittest.TestCase):
 		self.assertEqual(len(set(links)), 12)
 		for link in links:
 			self.assertTrue(link.startswith("https://clinic.example.com/"))
-			self.assertFalse(seo.private_path(link.removeprefix("https://clinic.example.com")))
 			self.assertNotIn("?", link)
 			self.assertNotIn("#", link)
 
@@ -247,9 +248,9 @@ class TestPublicSEO(unittest.TestCase):
 		text = seo.robots_text()
 		parser = RobotFileParser()
 		parser.parse(text.splitlines())
-		for path in (*PUBLIC_ROUTES, "/assets/talya/css/talya.css"):
+		for path in (*PUBLIC_ROUTES, "/assets/talya/css/talya.css", "/login", "/patient_portal", "/studio"):
 			self.assertTrue(parser.can_fetch("Googlebot", path), path)
-		for path in seo.PRIVATE_PATHS:
+		for path in seo.CRAWL_EXCLUDED_PATHS:
 			self.assertFalse(parser.can_fetch("Googlebot", path), path)
 		self.assertIn("Sitemap: https://clinic.example.com/sitemap.xml", text)
 
@@ -261,8 +262,16 @@ class TestPublicSEO(unittest.TestCase):
 			"/desk",
 			"/desk/healthcare",
 			"/patient_inquiries",
+			"/patient_inquiries.html",
+			"/patient-appointments/new",
+			"/patient_portal.html/",
+			"/complete_signup",
+			"/portal",
+			"/studio",
+			"/backups",
 			"/api/resource/Patient",
 			"/printview",
+			"/printpreview",
 		):
 			response = SimpleNamespace(headers=Headers())
 			seo.after_request(response, SimpleNamespace(path=path))
@@ -271,6 +280,21 @@ class TestPublicSEO(unittest.TestCase):
 		seo.after_request(response, SimpleNamespace(path="/ar"))
 		self.assertEqual(response.headers["Content-Language"], "ar-AE")
 		self.assertNotIn("X-Robots-Tag", response.headers)
+
+	def test_legacy_rpc_response_is_noindex_even_on_a_public_path(self):
+		self.framework.form_dict["cmd"] = "ping"
+		response = Response()
+		seo.after_request(response, SimpleNamespace(path="/en"))
+		self.assertIn("noindex", response.headers["X-Robots-Tag"])
+
+	def test_public_alias_redirect_on_cloud_host_goes_directly_to_apex(self):
+		request = self.framework.local.request
+		request.host = "old-cloud.example.com"
+		for source, target in (("/", "/en?doctor=mehira"), ("/hizmetler.html", "/en#services")):
+			request.path = source
+			response = Response(status=301, headers={"Location": target})
+			seo.after_request(response, request)
+			self.assertEqual(response.location, "https://clinic.example.com" + target)
 
 	def test_confirmed_production_alias_redirect_preserves_path_and_query(self):
 		self.framework.local.request.path = "/ar/doctors/dr-mehira-fadl"

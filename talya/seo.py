@@ -29,23 +29,39 @@ from talya.website_content import (
 	PHONE,
 	PHONE_DISPLAY,
 	PUBLIC_BOOKING_ERRORS,
+	PUBLIC_REDIRECTS,
 	PUBLIC_ROUTES,
 	WHATSAPP_DISPLAY,
 	WHATSAPP_URL,
 )
 
-PRIVATE_PATHS = (
+CRAWL_EXCLUDED_PATHS = ("/api", "/backups", "/private")
+
+NOINDEX_PATHS = (
+	*CRAWL_EXCLUDED_PATHS,
 	"/desk",
 	"/app",
-	"/api",
+	"/flow",
+	"/studio",
 	"/login",
+	"/logout",
+	"/complete_signup",
 	"/patient_inquiries",
 	"/desk_recovery",
 	"/patient-portal",
+	"/patient_portal",
+	"/patient-appointments",
+	"/portal",
+	"/profile",
+	"/billing",
 	"/printview",
-	"/private",
+	"/printpreview",
+	"/qrcode",
 	"/me",
 	"/update-password",
+	"/confirm_workflow_action",
+	"/modified_doc_alert",
+	"/third_party_apps",
 )
 
 
@@ -149,17 +165,32 @@ def before_request():
 	frappe.local.lang = PUBLIC_ROUTES[clean][1]
 
 
-def private_path(path):
-	return any(path == prefix or path.startswith(prefix + "/") for prefix in PRIVATE_PATHS)
-
-
 def after_request(response, request):
-	if private_path(request.path):
+	path = ("/" + request.path.strip("/ ")).removesuffix(".html")
+	if (frappe.form_dict or {}).get("cmd") or any(
+		path == prefix or path.startswith(prefix + "/") for prefix in NOINDEX_PATHS
+	):
 		response.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"
 	elif request.path in PUBLIC_ROUTES:
 		response.headers["Content-Language"] = PUBLIC_ROUTES[request.path][1] + "-AE"
 		if is_local_preview():
 			response.headers["X-Robots-Tag"] = "noindex, follow"
+	elif (
+		path in PUBLIC_REDIRECTS
+		and request.method in ("GET", "HEAD")
+		and response.status_code == 301
+		and not is_local_preview()
+	):
+		# The route redirect runs before the public controller's host check.
+		origin = production_origin()
+		location = response.headers.get("Location", "")
+		if (
+			origin
+			and request.host.lower() != urlsplit(origin).netloc
+			and location.startswith("/")
+			and not location.startswith("//")
+		):
+			response.headers["Location"] = origin + location
 	return response
 
 
@@ -251,7 +282,7 @@ def structured_data(page, language, origin, labels, profiles, title, description
 		"@id": origin + "/#clinic",
 		"name": labels["clinic_name"],
 		"alternateName": [LABELS["clinic_name"], translate(LABELS["clinic_name"], "ar")],
-		"url": origin + page_path("home", language),
+		"url": origin + page_path("home", "en"),
 		"image": brand_logo,
 		"logo": brand_logo,
 		"telephone": PHONE,
@@ -433,6 +464,7 @@ def get_public_context(context, *, home=False):
 				if origin
 				else {},
 				"image": origin + image if origin else None,
+				"image_alt": profiles[page]["name"] if page in DOCTORS else labels["clinic_name"],
 				"json_ld": structured_data(
 					page, language, origin, labels, profiles, title, description, breadcrumbs
 				),
@@ -473,7 +505,8 @@ def robots_text(existing=""):
 	if is_local_preview():
 		lines.append("Disallow: /")
 	else:
-		lines.extend("Disallow: " + path for path in PRIVATE_PATHS)
+		# Crawlers can read noindex on utility HTML and authentication responses.
+		lines.extend("Disallow: " + path for path in CRAWL_EXCLUDED_PATHS)
 	origin = canonical_origin()
 	if origin:
 		lines.extend(("", "Sitemap: " + origin + "/sitemap.xml"))

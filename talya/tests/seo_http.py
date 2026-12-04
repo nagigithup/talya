@@ -32,6 +32,7 @@ def run():
 			assert soup.html["dir"] == ("rtl" if language == "ar" else "ltr"), path
 			assert len(soup.select("h1")) == 1, path
 			assert len(soup.select('meta[name="description"]')) == 1, path
+			assert soup.select_one('meta[property="og:image:alt"]')["content"], path
 			assert not soup.select('meta[name="keywords"]'), path
 			assert len(soup.select('link[rel="canonical"]')) == 1, path
 			canonical = soup.select_one('link[rel="canonical"]')["href"]
@@ -56,6 +57,7 @@ def run():
 			data = json.loads(soup.select_one('script[type="application/ld+json"]').string)
 			assert data["@context"] == "https://schema.org", path
 			assert data["@graph"][0]["@type"] == "MedicalClinic", path
+			assert data["@graph"][0]["url"] == "https://talyamedical.com/en", path
 			assert data["@graph"][0]["telephone"] == "+971522207872", path
 			clinic = data["@graph"][0]
 			assert clinic["hasMap"] in clinic["sameAs"], path
@@ -140,12 +142,22 @@ def run():
 			("/en/", "/en"),
 			("/ar.html", "/ar"),
 			("/talya?doctor=mehira", "/en?doctor=mehira"),
+			("/about", "/en#contact"),
+			("/contact", "/en/contact"),
+			("/hakkimizda.html", "/en#contact"),
+			("/hizmetler/", "/en#services"),
 		):
 			response = session.get(BASE + source, headers=HEADERS, timeout=20, allow_redirects=False)
 			assert response.status_code == 301, (source, response.status_code)
 			assert response.headers["Location"] == target, source
-		for path in ("/talya_public", "/en/doctors/unknown", "/ar/services/implants"):
+		for path in ("/talya_public", "/en/doctors/unknown", "/ar/services/implants", "/hizmetler/unknown"):
 			assert session.get(BASE + path, headers=HEADERS, timeout=20).status_code == 404, path
+
+		for path in ("/complete_signup", "/portal", "/patient_portal", "/patient-appointments/new"):
+			response = session.get(BASE + path, headers=HEADERS, timeout=20, allow_redirects=False)
+			assert "noindex" in response.headers["X-Robots-Tag"], path
+			if path == "/patient-appointments/new":
+				assert response.status_code in (302, 303, 401, 403), path
 
 		for path in ("/patient_inquiries", "/desk_recovery", "/desk"):
 			response = session.get(BASE + path, headers=HEADERS, timeout=20, allow_redirects=False)

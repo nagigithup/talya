@@ -279,6 +279,16 @@ PUBLIC_ROUTES = {
 	for language in ("en", "ar")
 }
 
+# Use the current content sections for the former About and Services entries.
+PUBLIC_REDIRECTS = {
+	"/": "/en",
+	"/talya": "/en",
+	"/about": "/en#contact",
+	"/contact": "/en/contact",
+	"/hakkimizda": "/en#contact",
+	"/hizmetler": "/en#services",
+}
+
 DOCTORS = {
 	"mehira": {
 		"name_key": "mehira_name",

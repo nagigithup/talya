@@ -10,7 +10,9 @@
 <meta name="twitter:title" content="{{ seo.title | e }}">
 <meta name="twitter:description" content="{{ seo.description | e }}">
 {% if seo.image %}<meta property="og:image" content="{{ seo.image | e }}">
-<meta name="twitter:image" content="{{ seo.image | e }}">{% endif %}
+<meta property="og:image:alt" content="{{ seo.image_alt | e }}">
+<meta name="twitter:image" content="{{ seo.image | e }}">
+<meta name="twitter:image:alt" content="{{ seo.image_alt | e }}">{% endif %}
 {% if seo.canonical_url %}<link rel="canonical" href="{{ seo.canonical_url | e }}">
 <meta property="og:url" content="{{ seo.canonical_url | e }}">{% endif %}
 {% for code, url in seo.alternates.items() %}<link rel="alternate" hreflang="{{ code }}" href="{{ url | e }}">

@@ -64,9 +64,12 @@ const fixtures = [
           const response = await route.fetch({url: url.toString(), headers: {...request.headers(), host: 'talya.localhost:8000'}});
           if (url.pathname === '/' + language) {
             let body = await response.text();
-            assert.ok(body.includes("data-practitioners='[]'"), 'Fixture runner requires the empty local public-practitioner setup');
-            body = body.replace("data-practitioners='[]'", "data-practitioners='" + JSON.stringify(fixtures) + "'");
-            body = body.replace('data-selected-doctor=""', `data-selected-doctor="${doctor.id}"`);
+            const practitioners = /data-practitioners='[^']*'/;
+            const selectedDoctor = /data-selected-doctor="[^"]*"/;
+            assert.match(body, practitioners);
+            assert.match(body, selectedDoctor);
+            body = body.replace(practitioners, "data-practitioners='" + JSON.stringify(fixtures) + "'");
+            body = body.replace(selectedDoctor, `data-selected-doctor="${doctor.id}"`);
             return route.fulfill({response, body});
           }
           return route.fulfill({response});
