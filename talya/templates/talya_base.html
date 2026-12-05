@@ -6,6 +6,26 @@
 {% block meta_block %}{% include "templates/includes/talya_seo_meta.html" %}{% endblock %}
 {% block head_include %}
 {{ super() }}
+{% if google_ads_enabled %}
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=AW-18599396787"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag() { window.dataLayer.push(arguments); }
+  gtag('js', new Date());
+  gtag('config', 'AW-18599396787');
+</script>
+{% if page_kind == 'contact' %}
+<!-- Website directions conversion -->
+<script>
+  gtag('event', 'conversion', {
+    'send_to': 'AW-18599396787/_esMCJX668MdELOL8aRF',
+    'value': 1.0,
+    'currency': 'USD'
+  });
+</script>
+{% endif %}
+{% endif %}
 {% if csrf_token %}<meta name="csrf-token" content="{{ csrf_token | e }}">{% endif %}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

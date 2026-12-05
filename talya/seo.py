@@ -429,6 +429,7 @@ def get_public_context(context, *, home=False):
 			"title": title,
 			"description": description,
 			"page_kind": page,
+			"google_ads_enabled": configured == APPROVED_ORIGIN and not is_local_preview(),
 			"language": language,
 			"direction": "rtl" if language == "ar" else "ltr",
 			"labels": labels,
