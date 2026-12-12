@@ -35,7 +35,7 @@
             <div class="hero-note"><span aria-hidden="true">“</span><p data-hero-text="farouq_tagline">{{ labels.tagline | e }}</p></div>
           </div>
           <div class="hero-slide hero-slide-mehira" data-doctor="mehira" role="group" aria-roledescription="{{ labels.hero_slide | e }}" aria-label="{{ hero_slides | length }} / {{ hero_slides | length }}" aria-hidden="true" inert>
-            <img class="hero-portrait hero-portrait-mehira" src="/assets/talya/images/dr-mehira-original.webp?v={{ asset_versions['images/dr-mehira-original.webp'] }}" alt="{{ profiles.mehira.name | e }}" width="720" height="900" decoding="async">
+            <img class="hero-portrait hero-portrait-mehira" src="/assets/talya/{{ profiles.mehira.hero_image }}?v={{ asset_versions[profiles.mehira.hero_image] }}" alt="{{ profiles.mehira.name | e }}" width="{{ profiles.mehira.hero_size[0] }}" height="{{ profiles.mehira.hero_size[1] }}" decoding="async">
             <div class="doctor-badge"><span class="badge-icon"><svg aria-hidden="true"><use href="#icon-stethoscope"/></svg></span><div><b data-hero-text="mehira_name">{{ profiles.mehira.name | e }}</b><small data-hero-text="mehira_specialty">{{ profiles.mehira.specialty | e }}</small></div></div>
             <div class="hero-note"><span aria-hidden="true">“</span><p data-hero-text="mehira_tagline">{{ labels.mehira_tagline | e }}</p></div>
           </div>
@@ -70,7 +70,16 @@
         <div class="section-heading"><div><span class="kicker" data-i18n="our_doctors">{{ labels.our_doctors | e }}</span><h2 id="doctors-title" data-i18n="meet_team">{{ labels.meet_team | e }}</h2></div><p data-i18n="doctors_intro">{{ labels.doctors_intro | e }}</p></div>
         <div class="doctor-grid" id="doctor-grid">
           {% for key in ['farouq', 'mehira'] %}{% set profile = profiles[key] %}
-          <article class="doctor-card" data-profile="{{ key }}"><div class="doctor-photo {{ key }}"><img src="{{ profile.image_url }}" alt="{{ profile.name | e }}" width="{{ profile.width }}" height="{{ profile.height }}" loading="lazy" decoding="async"></div><div class="doctor-info"><span class="specialty">{{ profile.specialty | e }}</span><h3><a href="{{ profile.path }}">{{ profile.name | e }}</a></h3><p>{{ profile.bio | e }}</p><small class="doctor-summary">{{ profile.language_names | join('، ' if language == 'ar' else ', ') | e }} · {{ profile.summary | e }}</small><button class="doctor-book {{ 'enabled' if profile.booking_enabled else '' }}" data-practitioner="{{ profile.practitioner | e }}" type="button" {{ '' if profile.booking_enabled else 'disabled' }}>{{ labels.book if profile.booking_enabled else labels.booking_unavailable }}</button></div></article>
+          <article class="doctor-card" data-profile="{{ key }}">
+            <div class="doctor-photo {{ key }}">
+              {% if profile.card_image %}
+              <img src="/assets/talya/{{ profile.card_image }}?v={{ asset_versions[profile.card_image] }}" alt="{{ profile.name | e }}" width="{{ profile.card_size[0] }}" height="{{ profile.card_size[1] }}" loading="lazy" decoding="async">
+              {% else %}
+              <img src="{{ profile.image_url }}" alt="{{ profile.name | e }}" width="{{ profile.width }}" height="{{ profile.height }}" loading="lazy" decoding="async">
+              {% endif %}
+            </div>
+            <div class="doctor-info"><span class="specialty">{{ profile.specialty | e }}</span><h3><a href="{{ profile.path }}">{{ profile.name | e }}</a></h3><p>{{ profile.bio | e }}</p><small class="doctor-summary">{{ profile.language_names | join('، ' if language == 'ar' else ', ') | e }} · {{ profile.summary | e }}</small><button class="doctor-book {{ 'enabled' if profile.booking_enabled else '' }}" data-practitioner="{{ profile.practitioner | e }}" type="button" {{ '' if profile.booking_enabled else 'disabled' }}>{{ labels.book if profile.booking_enabled else labels.booking_unavailable }}</button></div>
+          </article>
           {% endfor %}
         </div>
       </div>

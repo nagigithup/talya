@@ -84,8 +84,11 @@ async function localRequests(context) {
               alt: slide.querySelector('img').alt, src: new URL(slide.querySelector('img').currentSrc).pathname,
             }));
             assert.equal(identity.name, identity.alt);
-            assert.ok(identity.src.endsWith(i === 0 ? '/dr-farouq.webp' : '/dr-mehira-original.webp'));
+            assert.ok(identity.src.endsWith(i === 0 ? '/dr-farouq.webp' : '/dr-mehira-hero.webp'));
           }
+          const mehiraCard = page.locator('.doctor-card[data-profile=mehira]');
+          assert.match(await mehiraCard.locator('img').getAttribute('src'), /\/dr-mehira-card\.webp\?/);
+          assert.equal(await mehiraCard.locator('img').getAttribute('alt'), await mehiraCard.locator('h3').innerText());
           if (width <= 860) {
             const geometry = await page.evaluate(() => {
               const rect = selector => {

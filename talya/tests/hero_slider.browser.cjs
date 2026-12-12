@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {base, playwright} = require('./browser_support.cjs');
 const engine = process.env.TALYA_BROWSER || 'chromium';
-const portraits = ['dr-farouq.webp', 'dr-mehira-original.webp'];
+const portraits = ['dr-farouq.webp', 'dr-mehira-hero.webp'];
 
 async function open(browser, options = {}) {
   const page = await browser.newPage({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, ...options});
@@ -129,7 +129,7 @@ async function loadingAndTimers(browser) {
     const gate = new Promise(resolve => { release = resolve; });
     try {
       // The first complete identity stays visible while the other portrait is pending/failed.
-      await page.route('**/dr-mehira-original.webp*', async route => {
+      await page.route('**/dr-mehira-hero.webp*', async route => {
         await gate;
         if (failure) await route.abort(); else await route.continue();
       });

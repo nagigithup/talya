@@ -15,6 +15,8 @@ APP = Path(__file__).resolve().parents[2]
 IMAGE_NAMES = (
 	"dr-farouq.png",
 	"dr-farouq.webp",
+	"dr-mehira-card.webp",
+	"dr-mehira-hero.webp",
 	"dr-mehira-original.webp",
 	"talya-center-logo.jpeg",
 	"talya-center-favicon.ico",

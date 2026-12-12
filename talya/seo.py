@@ -248,7 +248,8 @@ def asset_versions():
 		"js/public-page.js",
 		"js/hero-slider.js",
 		"images/dr-farouq.webp",
-		"images/dr-mehira-original.webp",
+		"images/dr-mehira-hero.webp",
+		"images/dr-mehira-card.webp",
 		"images/talya-reception-styled.webp",
 	)
 	return {
@@ -394,7 +395,9 @@ def get_public_context(context, *, home=False):
 	hero_profiles = [
 		{
 			"id": key,
-			"image": profiles[key]["image_url"],
+			"image": "/assets/talya/" + profiles[key]["hero_image"]
+			if "hero_image" in profiles[key]
+			else profiles[key]["image_url"],
 			**{
 				lang: [
 					localized_profiles[lang][key]["name"],
