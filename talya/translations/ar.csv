@@ -607,3 +607,60 @@ Get directions,احصل على الاتجاهات
 "Enlarge announcement image for {0}","تكبير صورة الإعلان {0}"
 "Announcement image preview","معاينة صورة الإعلان"
 "Close preview","إغلاق المعاينة"
+Dental Chart,مخطط الأسنان
+Dentition,نوع الأسنان
+Permanent,دائمة
+Primary,لبنية
+Mixed,مختلطة
+Permanent teeth,الأسنان الدائمة
+Primary teeth,الأسنان اللبنية
+Upper arch,القوس العلوي
+Lower arch,القوس السفلي
+Tooth arches,أقواس الأسنان
+Patient Right,يمين المريض
+Patient Left,يسار المريض
+Select a tooth to view its entries and visit history. Tooth codes use FDI notation.,اختر سنًا لعرض سجلاته وسجل زياراته. ترقّم الأسنان وفق نظام FDI.
+Scroll across the arches to see both sides.,مرّر أفقيًا عبر أقواس الأسنان لعرض الجانبين.
+Entry in this encounter,سجل في هذه المعاينة
+"Tooth {0}, entry in this encounter",السن {0}، له سجل في هذه المعاينة
+Tooth {0},السن {0}
+Loading tooth entries…,جارٍ تحميل سجلات السن…
+Could not load the tooth entries. Select the tooth to retry.,تعذّر تحميل سجلات السن. اختر السن لإعادة المحاولة.
+Current encounter,المعاينة الحالية
+Previous visits,الزيارات السابقة
+Add dental entry,إضافة سجل للأسنان
+Dental entries are read-only for this encounter.,سجلات الأسنان في هذه المعاينة للقراءة فقط.
+No previous entries for this tooth.,لا توجد سجلات سابقة لهذا السن.
+No entries for this tooth in this encounter.,لا توجد سجلات لهذا السن في هذه المعاينة.
+Edit dental entry,تعديل سجل الأسنان
+Save the encounter before recording dental entries.,احفظ المعاينة قبل تسجيل بيانات الأسنان.
+Tooth surface,سطح السن
+No surface selected,لم يُحدّد سطح
+Finding or procedure,الملاحظة السريرية أو الإجراء
+Save dental entry,حفظ سجل الأسنان
+Cancel,إلغاء
+Dental entry saved.,تم حفظ سجل الأسنان.
+Could not save the dental entry.,تعذّر حفظ سجل الأسنان.
+Mesial,أنسي
+Distal,بعيد
+Buccal,شدقي
+Labial,شفوي
+Lingual,لساني
+Palatal,حنكي
+Occlusal,إطباقي
+Incisal,قاطعي
+Existing Finding,ملاحظة سريرية قائمة
+Planned,مخطط له
+You do not have permission to access this dental chart.,ليس لديك صلاحية الوصول إلى مخطط الأسنان هذا.
+Enter a valid FDI tooth code.,أدخل رمز سن صالحًا وفق نظام FDI.
+Enter a finding or procedure of up to 140 characters.,أدخل ملاحظة سريرية أو إجراءً لا يتجاوز 140 حرفًا.
+Select a valid dental status and surface.,اختر حالة وسطح سن صالحين.
+Enter notes of up to 4000 characters.,أدخل ملاحظات لا تتجاوز 4000 حرف.
+This dental entry changed. Reload it before editing.,تغيّر سجل الأسنان هذا. أعد تحميله قبل التعديل.
+Reload the dental chart before adding an entry.,أعد تحميل مخطط الأسنان قبل إضافة سجل.
+Patient and practitioner cannot change after dental chart entries are recorded.,لا يمكن تغيير المريض أو الممارس بعد تسجيل بيانات مخطط الأسنان.
+Talya Dental Practitioner,ممارس طب أسنان في تاليا
+Talya Dental Chart Entry,سجل مخطط الأسنان في تاليا
+FDI Tooth Code,رمز السن وفق نظام FDI
+Tooth Surface,سطح السن
+Finding or Procedure,الملاحظة السريرية أو الإجراء

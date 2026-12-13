@@ -46,6 +46,7 @@ fixtures = [
 doctype_js = {
 	"Talya Online Booking": "public/js/talya_online_booking.js",
 	"Patient Appointment": "public/js/talya_patient_appointment.js",
+	"Patient Encounter": "public/js/talya_dental_chart.js",
 }
 doctype_list_js = {
 	"Talya Online Booking": "public/js/talya_online_booking_list.js",
@@ -82,6 +83,9 @@ website_redirects = [
 ]
 whatsapp_access_guard = ["talya.inquiries.require_reception"]
 doc_events = {
+	"Patient Encounter": {
+		"before_validate": "talya.dental_chart.preserve_encounter_identity",
+	},
 	"Talya Online Booking": {
 		"after_insert": "talya.inquiries.sync_booking",
 		"on_update": "talya.inquiries.sync_booking",
