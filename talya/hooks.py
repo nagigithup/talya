@@ -10,6 +10,9 @@ app_license = "mit"
 
 required_apps = ["erpnext", "healthcare"]
 
+# Resolved only when the optional consumer requests a local review.
+riayati_dental_adapter = ["talya.riayati_dental.events"]
+
 home_page = "talya"
 after_install = "talya.setup.after_install"
 after_migrate = "talya.setup.after_migrate"

@@ -664,3 +664,22 @@ Talya Dental Chart Entry,سجل مخطط الأسنان في تاليا
 FDI Tooth Code,رمز السن وفق نظام FDI
 Tooth Surface,سطح السن
 Finding or Procedure,الملاحظة السريرية أو الإجراء
+Local dental finding key,المفتاح المحلي لملاحظة الأسنان
+Local dental procedure key,المفتاح المحلي لإجراء الأسنان
+You do not have permission to edit dental coding keys.,ليست لديك صلاحية تعديل مفاتيح ترميز الأسنان.
+"Use a local coding key with letters, digits, dots, underscores or hyphens.",استخدم مفتاح ترميز محلياً يتضمن حروفاً لاتينية أو أرقاماً أو نقاطاً أو شرطات سفلية أو عادية.
+Riayati review is unavailable for this encounter.,مراجعة رعايتي غير متاحة لهذه الزيارة.
+Riayati Readiness,جاهزية رعايتي
+Save the encounter before reviewing readiness.,احفظ الزيارة قبل مراجعة الجاهزية.
+Offline review of this saved visit only. These checks do not establish MOHAP compliance.,مراجعة محلية لهذه الزيارة المحفوظة فقط. لا تثبت الفحوص الامتثال لمتطلبات وزارة الصحة ووقاية المجتمع.
+Patient identity readiness,جاهزية هوية المريض
+Practitioner readiness,جاهزية الممارس
+Consent readiness,جاهزية الموافقة
+Clinical coding readiness,جاهزية الترميز السريري
+Dental readiness,جاهزية طب الأسنان
+Visit documentation,توثيق الزيارة
+Decision on file — {0},القرار المسجّل — {0}
+Mapped dental codes — {0} of {1},رموز الأسنان المرتبطة — {0} من {1}
+Finding key — {0},مفتاح الملاحظة — {0}
+Procedure key — {0},مفتاح الإجراء — {0}
+Optional local mapping keys only. Do not enter clinical text.,مفاتيح ربط محلية اختيارية فقط. لا تُدخل نصوصاً سريرية.

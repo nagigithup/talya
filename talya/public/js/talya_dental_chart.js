@@ -188,6 +188,10 @@
       return rows.map(row => {
         const date = prior ? frappe.datetime.str_to_user(row.encounter_date) : '';
         const meta = [statuses[row.status], surfaces[row.surface], date, prior && row.practitioner_name].filter(Boolean);
+        if (!prior && this.access.riayati_review) {
+          if (row.finding_key) meta.push(__('Finding key — {0}', [row.finding_key]));
+          if (row.procedure_key) meta.push(__('Procedure key — {0}', [row.procedure_key]));
+        }
         return `<article class="talya-dental-entry"><div class="talya-dental-entry-header">
           <strong dir="auto">${escape(row.finding_or_procedure)}</strong>
           ${editable ? `<button type="button" class="btn btn-default btn-xs" data-edit="${escape(row.name)}">${escape(__('Edit dental entry'))}</button>` : ''}
@@ -212,6 +216,10 @@
           <label>${escape(__('Status'))}<select name="status" class="form-control" required>${opts(statuses, entry?.status)}</select></label>
           <label>${escape(__('Tooth surface'))}<select name="surface" class="form-control"><option value="">${escape(__('No surface selected'))}</option>${opts(surfaces, entry?.surface)}</select></label>
           <label class="talya-dental-finding">${escape(__('Finding or procedure'))}<input name="finding_or_procedure" class="form-control" dir="auto" required maxlength="140" value="${escape(entry?.finding_or_procedure)}"></label>
+          ${this.access.riayati_review ? `
+            <label>${escape(__('Local dental finding key'))}<input name="finding_key" class="form-control" dir="ltr" maxlength="80" value="${escape(entry?.finding_key)}"></label>
+            <label>${escape(__('Local dental procedure key'))}<input name="procedure_key" class="form-control" dir="ltr" maxlength="80" value="${escape(entry?.procedure_key)}"></label>
+            <small class="text-muted">${escape(__('Optional local mapping keys only. Do not enter clinical text.'))}</small>` : ''}
           <label class="talya-dental-notes">${escape(__('Notes'))}<textarea name="notes" class="form-control" dir="auto" maxlength="4000">${escape(entry?.notes)}</textarea></label>
         </div>
         <div class="talya-dental-actions"><button class="btn btn-primary btn-sm" type="button" data-save>${escape(__('Save dental entry'))}</button><button class="btn btn-default btn-sm" type="button" data-cancel>${escape(__('Cancel'))}</button></div>
@@ -231,6 +239,9 @@
       const code = this.selected;
       const entry = this.editing;
       const values = Object.fromEntries(fields.map(field => [field.name, field.value]));
+      for (const key of ['finding_key', 'procedure_key']) {
+        if (!values[key] && !entry?.[key]) delete values[key];
+      }
       const run = this.sequence;
       this.saving = true;
       $(editor).find('button').prop('disabled', true);
@@ -253,7 +264,79 @@
     }
   }
 
+  function removeReview(frm) {
+    frm.remove_custom_button(__('Riayati Readiness'));
+    frm.__talyaReviewDialog?.hide();
+    frm.__talyaReviewDialog = null;
+  }
+
+  function addReview(frm, active) {
+    const label = __('Riayati Readiness');
+    let busy = false;
+    frm.add_custom_button(label, async () => {
+      if (!active() || busy) return;
+      if (frm.is_dirty()) {
+        frappe.msgprint(__('Save the encounter before reviewing readiness.'));
+        return;
+      }
+      busy = true;
+      try {
+        const data = await frappe.xcall('talya.riayati_dental.encounter_readiness', {encounter: frm.doc.name});
+        if (!active() || frm.is_dirty()) return;
+        const dialog = new frappe.ui.Dialog({
+          title: label, size: 'large',
+          fields: [{fieldname: 'review', fieldtype: 'HTML'}],
+        });
+        const root = dialog.fields_dict.review.$wrapper.empty();
+        const add = (parent, tag, text, cls = '') =>
+          $(document.createElement(tag)).addClass(cls).text(text).appendTo(parent);
+        add(root, 'p', __('Offline review of this saved visit only. These checks do not establish MOHAP compliance.'), 'text-muted');
+        const states = {
+          Pass: __('Passed'), Missing: __('Needs review'), Unverified: __('Unverified'),
+          Unassessed: __('Unassessed'), 'Not applicable': __('Not applicable'),
+        };
+        const checks = new Map(data.checks.map(check => [check.area, check]));
+        const groups = [
+          [__('Patient identity readiness'), ['demographics']],
+          [__('Practitioner readiness'), ['credentials']],
+          [__('Consent readiness'), ['consent']],
+          [__('Clinical coding readiness'), ['diagnosis', 'medications', 'procedures', 'allergies']],
+          [__('Dental readiness'), ['dental']],
+          [__('Visit documentation'), ['encounter', 'facility', 'vitals', 'notes']],
+        ];
+        const panels = add(root, 'div', '', 'talya-review-panels');
+        for (const [title, areas] of groups) {
+          const panel = add(panels, 'section', '', 'talya-review-panel');
+          add(panel, 'h5', title);
+          for (const area of areas) {
+            const check = checks.get(area);
+            const row = add(panel, 'div', '', 'talya-review-row');
+            add(row, 'span', check.label);
+            const badge = [states[check.state], check.severity && check.severity !== check.state && __(check.severity)];
+            const tone = check.state === 'Pass' ? 'green' : check.state === 'Missing' ? 'orange' : 'gray';
+            add(row, 'span', badge.filter(Boolean).join(' · '), 'indicator-pill ' + tone);
+            if (area === 'consent') add(panel, 'p', __('Decision on file — {0}', [__(data.consent)]));
+            if (area === 'dental' && data.expected) {
+              add(panel, 'p', __('Mapped dental codes — {0} of {1}', [data.mapped, data.expected]));
+            }
+            if (check.guidance) add(panel, 'p', check.guidance, 'text-muted');
+          }
+        }
+        frm.__talyaReviewDialog = dialog;
+        dialog.show();
+      } catch {
+        if (active()) {
+          removeReview(frm);
+          frappe.show_alert({message: __('Riayati review is unavailable for this encounter.'), indicator: 'orange'});
+        }
+      } finally {
+        busy = false;
+      }
+    });
+  }
+
   async function refresh(frm) {
+    removeReview(frm);
     const view = {};
     frm.__talyaDentalView = view;
     showTab(frm, false);
@@ -270,16 +353,18 @@
       if (!active()) return;
       new DentalChart(frm, access, view);
       showTab(frm, true);
+      if (access.riayati_review) addReview(frm, active);
     } catch {
       if (active()) showTab(frm, false);
     }
   }
 
   function hideOnIdentityChange(frm) {
+    removeReview(frm);
     frm.__talyaDentalView = null;
     showTab(frm, false);
     frm.get_field(FIELD)?.$wrapper.empty();
   }
 
-  frappe.ui.form.on('Patient Encounter', {refresh, patient: hideOnIdentityChange, practitioner: hideOnIdentityChange});
+  frappe.ui.form.on('Patient Encounter', {refresh, patient: hideOnIdentityChange, practitioner: hideOnIdentityChange, company: frm => removeReview(frm)});
 })();

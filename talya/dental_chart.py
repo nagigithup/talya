@@ -102,11 +102,21 @@ def _tooth(value):
 	return value
 
 
-def _entries(doc, tooth_code=None):
+def _entries(doc, tooth_code=None, *, fields=ENTRY_FIELDS):
 	filters = {"encounter": doc.name, "patient": doc.patient, "practitioner": doc.practitioner}
 	if tooth_code is not None:
 		filters["tooth_code"] = tooth_code
-	return frappe.get_all(DOCTYPE, filters=filters, fields=ENTRY_FIELDS, order_by="creation asc, name asc")
+	return frappe.get_all(DOCTYPE, filters=filters, fields=fields, order_by="creation asc, name asc")
+
+
+def _review_enabled(doc):
+	# Failure of the optional review must not interrupt chart viewing and editing.
+	try:
+		from talya.riayati_dental import review_facility
+
+		return bool(review_facility(doc))
+	except Exception:
+		return False
 
 
 def _visit_time(doc):
@@ -155,14 +165,17 @@ def get_chart_context(encounter: str):
 		return {"allowed": False}
 	return {
 		"allowed": True,
+		"riayati_review": _review_enabled(doc),
 		"editable": _can_write(doc),
 		"charted_teeth": sorted(
-			frappe.get_all(
+			code
+			for code in frappe.get_all(
 				DOCTYPE,
 				filters={"encounter": doc.name, "patient": doc.patient, "practitioner": doc.practitioner},
 				pluck="tooth_code",
 				distinct=True,
 			)
+			if code and FDI.fullmatch(code)
 		),
 	}
 
@@ -171,8 +184,11 @@ def get_chart_context(encounter: str):
 def get_tooth(encounter: str, tooth_code: str):
 	doc = _require_encounter(encounter)
 	tooth_code = _tooth(tooth_code)
+	fields = ENTRY_FIELDS
+	if _review_enabled(doc):
+		fields = (*fields, "finding_key", "procedure_key")
 	return {
-		"current": _entries(doc, tooth_code),
+		"current": _entries(doc, tooth_code, fields=fields),
 		"history": _history(doc, tooth_code),
 		"editable": _can_write(doc),
 	}
@@ -189,6 +205,8 @@ def save_entry(
 	entry: str | None = None,
 	modified: str | None = None,
 	request_id: str | None = None,
+	finding_key: str | None = None,
+	procedure_key: str | None = None,
 ):
 	doc = _require_encounter(encounter, write=True)
 	tooth_code = _tooth(tooth_code)
@@ -198,6 +216,18 @@ def save_entry(
 		"surface": surface,
 		"notes": notes.strip(),
 	}
+	# Existing clients omit these arguments. Preserve any keys they cannot see.
+	if finding_key is not None or procedure_key is not None:
+		if not _review_enabled(doc):
+			frappe.throw(_("You do not have permission to edit dental coding keys."), frappe.PermissionError)
+		for key, value in (("finding_key", finding_key), ("procedure_key", procedure_key)):
+			if value is not None:
+				value = value.strip()
+				if value and not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", value):
+					frappe.throw(
+						_("Use a local coding key with letters, digits, dots, underscores or hyphens.")
+					)
+				values[key] = value
 	if not values["finding_or_procedure"] or len(values["finding_or_procedure"]) > 140:
 		frappe.throw(_("Enter a finding or procedure of up to 140 characters."))
 	if status not in STATUSES or (surface and surface not in SURFACES):

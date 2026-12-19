@@ -4,7 +4,7 @@
  "creation": "2026-12-12 12:00:00.000000",
  "doctype": "DocType",
  "engine": "InnoDB",
- "field_order": ["encounter", "patient", "practitioner", "tooth_code", "surface", "finding_or_procedure", "status", "notes"],
+ "field_order": ["encounter", "patient", "practitioner", "tooth_code", "surface", "finding_or_procedure", "finding_key", "procedure_key", "status", "notes"],
  "fields": [
   {"fieldname": "encounter", "fieldtype": "Link", "label": "Patient Encounter", "options": "Patient Encounter", "reqd": 1, "search_index": 1},
   {"fieldname": "patient", "fieldtype": "Link", "label": "Patient", "options": "Patient", "reqd": 1, "search_index": 1},
@@ -12,11 +12,13 @@
   {"fieldname": "tooth_code", "fieldtype": "Data", "label": "FDI Tooth Code", "length": 2, "reqd": 1},
   {"fieldname": "surface", "fieldtype": "Select", "label": "Tooth Surface", "options": "\nMesial\nDistal\nBuccal\nLabial\nLingual\nPalatal\nOcclusal\nIncisal"},
   {"fieldname": "finding_or_procedure", "fieldtype": "Data", "label": "Finding or Procedure", "reqd": 1},
+  {"fieldname": "finding_key", "fieldtype": "Data", "label": "Local dental finding key", "length": 80, "no_copy": 1, "print_hide": 1},
+  {"fieldname": "procedure_key", "fieldtype": "Data", "label": "Local dental procedure key", "length": 80, "no_copy": 1, "print_hide": 1},
   {"fieldname": "status", "fieldtype": "Select", "label": "Status", "options": "Existing Finding\nPlanned\nCompleted", "reqd": 1},
   {"fieldname": "notes", "fieldtype": "Small Text", "label": "Notes"}
  ],
  "links": [],
- "modified": "2026-12-12 12:00:00.000000",
+ "modified": "2026-12-19 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Talya",
  "name": "Talya Dental Chart Entry",
